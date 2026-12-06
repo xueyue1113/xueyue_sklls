@@ -99,7 +99,7 @@ JS = r"""
       cls: String(el.className || ''), dataName: semanticOf(el), names: namesOf(el),
       x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2),
       w: +r.width.toFixed(2), h: +r.height.toFixed(2),
-      fontSize: cs.fontSize, fontWeight: cs.fontWeight, color: cs.color,
+      fontSize: cs.fontSize, fontWeight: cs.fontWeight, fontFamily: cs.fontFamily, color: cs.color,
       textAlign: cs.textAlign, letterSpacing: cs.letterSpacing, lineHeight: cs.lineHeight,
       textShadow: cs.textShadow, opacity: cs.opacity, transform: cs.transform});
   });

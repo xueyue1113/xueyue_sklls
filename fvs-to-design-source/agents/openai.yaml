@@ -1,0 +1,4 @@
+interface:
+  display_name: "FVS 反推设计源"
+  short_description: "从修改后的 FVS 同步反推 HTML、分层 SVG 与蓝湖素材，核对当前文案和实际显示效果"
+  default_prompt: "使用 $fvs-to-design-source 把当前 FVS 反推成 HTML、分层 SVG 和可追溯素材包，并核对修改后的文字。"

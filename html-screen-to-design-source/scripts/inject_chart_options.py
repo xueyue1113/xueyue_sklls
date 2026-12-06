@@ -10,10 +10,9 @@ Usage:
     python inject_chart_options.py --svg design.svg --options chart-options.json --out out.svg
 
 chart-options.json: {"<key>": {ECharts option}, ...}
-Key matching, in order: exact data-name, substring, normalized (case/separator
-insensitive), then document order as a last resort. Chart count and option count
-usually match one-to-one, so order is a safe fallback — an unmatched placeholder
-is a blank chart in FVS.
+Match exact names first, then unique normalized names and unique substrings.
+An ambiguous or missing match fails without writing a partial output. Document
+order cannot establish which business data belongs to a chart.
 """
 import argparse
 import base64
@@ -35,7 +34,8 @@ if not isinstance(opts, dict) or not opts:
 
 
 def norm(s):
-    return re.sub(r'[^a-z0-9]', '', str(s).lower())
+    s = re.sub(r'^chartref(?:__|[-\s])?', '', str(s), flags=re.I)
+    return re.sub(r'[\W_]+', '', s.casefold())
 
 
 def chartref_tags(text):
@@ -73,51 +73,48 @@ if not tags:
 used = set()
 assign = {}
 unmatched = []
+# Reserve exact matches before fuzzy matching can consume their options.
+for _, _, _, name in tags:
+    if name in opts and name not in assign:
+        assign[name] = name
+        used.add(name)
+
 for _, _, tag, name in tags:
-    hit = None
-    if name in opts:
-        hit = name
-    else:
-        for k in opts:
-            if k not in used and (k in name or name in k):
-                hit = k
-                break
-        if hit is None:
-            n = norm(name)
-            for k in opts:
-                nk = norm(k)
-                if k in used:
-                    continue
-                if nk and (nk == n or nk in n or n in nk):
-                    hit = k
-                    break
-    if hit is None:
+    if name in assign:
+        continue
+    n = norm(name)
+    candidates = [k for k in opts if k not in used and n and norm(k) == n]
+    if not candidates:
+        candidates = [k for k in opts if k not in used and n and norm(k)
+                      and (norm(k) in n or n in norm(k))]
+    if len(candidates) != 1:
+        if candidates:
+            print('ambiguous chart %s: %s' % (name, ', '.join(candidates)))
         unmatched.append(name)
         continue
+    hit = candidates[0]
     used.add(hit)
     assign[name] = hit
 
-# Order fallback: placeholders left over take the options nobody claimed, in order.
-spare = [k for k in opts if k not in used]
-for name in list(unmatched):
-    if not spare:
-        break
-    k = spare.pop(0)
-    used.add(k)
-    assign[name] = k
-    unmatched.remove(name)
+if unmatched:
+    print('unmatched charts: %s; align option keys with chartref data-name' % ', '.join(unmatched))
+    sys.exit(1)
+
+payloads = {}
+for name, key in assign.items():
+    try:
+        payload = json.dumps(opts[key], ensure_ascii=False, allow_nan=False)
+    except ValueError as exc:
+        print('invalid chart option %s: %s' % (name, exc))
+        sys.exit(1)
+    payloads[name] = base64.b64encode(payload.encode('utf-8')).decode()
 
 injected = 0
 for start, end, tag, name in reversed(tags):
     key = assign.get(name)
     if key is None:
         continue
-    try:
-        payload = json.dumps(opts[key], ensure_ascii=False, allow_nan=False)
-    except ValueError as exc:
-        print('  skip %s: option is not valid JSON (%s)' % (name, exc))
-        continue
-    b64 = base64.b64encode(payload.encode('utf-8')).decode()
+    b64 = payloads[name]
     if 'data-chart-option=' in tag:
         new = re.sub(r'data-chart-option="[^"]*"', 'data-chart-option="%s"' % b64, tag)
     elif tag.rstrip().endswith('/>'):

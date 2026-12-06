@@ -1,121 +1,84 @@
 ---
 name: figma-lanhu-export-marker
-description: 把设计源 SVG 导入 Figma 后，批量整理图层并给「该能下载的素材」全部打上 Export 标记，再交给蓝湖插件上传。当用户说「蓝湖里很多图下载不了 / 只有一张能下载 / 图层选不中 / 导入后切图不全 / 帮我标导出 / Figma 上传蓝湖」时使用。下游承接 html-screen-to-design-source 产出的 SVG。
-allowed-tools:
-  - Bash
-  - Read
-  - Write
-  - Edit
+description: Use when a design-source SVG needs Figma asset export marking, 蓝湖切图清单、多个素材实例漏导出排查，或需要核对每张设计稿的导出设置。
 ---
 
-# Figma → 蓝湖 图层整理与导出标记
+# Figma 素材导出标记与蓝湖交接
 
-## 解决什么问题
+为每个可导出素材实例生成清单并设置 Export，按设计稿统计预期与实际实例数。先区分“已生成清单”“已在 Figma 标记”和“蓝湖已可下载”三个完成状态。
 
-设计源 SVG 拖进 Figma 后，**图层能看见 ≠ 能下载**。蓝湖只给"打了 Export 标记"的图层生成下载项。
-手动一个个点，几十上百个图层根本不可行；而且同名素材有多个实例时，只标第一个是常见事故。
+## 输入与执行范围
 
-这个技能给一个 Figma 插件 + 一个清单生成器，把这件事变成三步：
+检查 SVG、现有 manifest 和目标 Figma 页面。使用用户提供的素材类别与导出格式。
 
-```
-设计源 SVG（带 data-export 属性）
-   ↓  scripts/build_manifest.py       生成 name,FORMAT 清单
-   ↓  插件里「载入清单」
-   ↓  「导出预览」核对 → 「整理并标记」
-Figma 里每个素材实例都带上 1x Export
-   ↓  蓝湖插件 Web @1X
-蓝湖标注页：可点选、可标注、每个实例都能单独下载
-```
+当前插件的整理操作覆盖**当前 Page 中被识别为 screen 的全部顶层稿件**，与选中哪个帧无关，并会清理这些稿件的旧导出标记。自动分类主要依据名称和尺寸。先通过诊断与全页预览核对范围。
 
-## 第 1 步：生成清单
+用户只允许处理一稿时，将目标稿放到单独的工作页面或副本中再操作。上传蓝湖是独立的外部操作，根据用户授权执行。缺少 Figma 操作能力时，交付清单及插件文件，并说明实际标记仍需在 Figma 完成。
 
-```bash
-python scripts/build_manifest.py design-source.svg --stats      # 先看规模和实例数
-python scripts/build_manifest.py design-source.svg -o manifest.csv
+## 第一步生成并核对清单
+
+所有脚本路径相对于本 skill 目录。
+
+```powershell
+python scripts/build_manifest.py "<设计源.svg>" --stats
+python scripts/build_manifest.py "<设计源.svg>" -o "<manifest.csv>"
 ```
 
-输出格式（每行一条，`#` 开头为注释）：
+生成器读取带 data-name 与 data-export 的 SVG 元素，包括直接声明的矢量节点。同类实例的 -12、空格加数字后缀会归一为基名。格式为每行 name,PNG 或 name,SVG。
 
+同一基名出现格式冲突时，生成器告警并采用首次格式，交付前按实际资产意图处理冲突。若节点同时给父组和子节点声明导出，检查是否有重复切图。
+
+没有导出属性时，可使用插件“按命名自动推断”，也可先补足明确的导出属性。自动推断主要识别 panelbg__、card__、icon__、image__、photo__、china-map-。chartref__ 默认排除，用户需要图表参考切图时在清单显式声明。
+
+## 第二步载入插件与检查范围
+
+在 Figma 桌面版的开发插件入口导入 plugin/manifest.json。实际版本以 plugin/code.js 的 PLUGIN_VERSION 和运行面板为准。
+
+推荐操作顺序如下。
+
+1. 载入本次清单，或按名称自动推断。
+2. 运行诊断，核对当前 Page 的 screen、lib、legacy 分类与目标稿件数。
+3. 导出预览 CSV，核对每张稿的素材、数量和格式。预览覆盖整理操作会处理的全部 screen。
+4. 执行“整理并标记”，逐帧核对写入结果。
+5. 导出实际结果 CSV，按稿件和图层核对匹配实例。
+6. 用户已授权上传时，在蓝湖插件中上传目标稿，再到标注页实际下载抽查。
+
+自动推断汇总所有目标稿件，后续稿独有的素材也应进入清单。结果里区分素材类别数和实例数，同一基名的每个实例都要设置 Export。
+
+“清空旧标记”会清理当前 Page 所有顶层节点内的标记。“移除旧板”会按名称匹配删除旧板。普通标记任务使用整理操作即可，按用户具体清理需求决定是否调用额外按钮。
+
+## 图层约定
+
+| 名称 | 用途 | 通常格式 |
+| --- | --- | --- |
+| panelbg__* | 模块背景与边框 | PNG |
+| card__* | 卡框与分隔 | PNG |
+| icon__* | 图标 | SVG 或 PNG |
+| image__*、photo__* | 品牌图、场景图、照片 | PNG |
+| china-map-* | 地图底、流向、点位 | 按素材类型 |
+| chartref__* | 图表位置参考 | 默认跳过 |
+
+素材总板单独识别。只有用户需要时才用“也标素材总板”，并核对额外下载项。
+
+## 回归与验收
+
+修改插件后，用本次 SVG 和清单运行现有模拟测试。
+
+```powershell
+node plugin/sim_test.cjs "<设计源.svg>" "<manifest.csv>"
 ```
-# 素材清单：每行 name,FORMAT
-card__mini-metric,PNG
-china-map-base,PNG
-image__title-decoration,PNG
-```
 
-规则：
+模拟测试核对多帧标记行为，不能证明 Figma 实际导入或蓝湖下载成功。仓库的 .github/scripts/test_visual_skill_scripts.py 还覆盖不同稿件独有素材的自动推断与全页预览。
 
-- 读 `data-name` + `data-export` 两个属性 —— 这是 `html-screen-to-design-source` 的输出约定
-- `card__mini-metric-12`、`card__mini-metric 12` 都会归一到 `card__mini-metric`
-- 同一基名格式冲突时以第一个为准并告警
+最终报告列出目标稿件、素材类别数、实例数、格式冲突、未匹配项、实际标记数和验证状态。诊断日志中的“可以上传”只作操作提示，实际导出仍按清单逐项核对。
 
-> 没有这两个属性？用插件里的「按命名自动推断」：认 `panelbg__ / card__ / icon__ / image__ / photo__ / chartref__ / china-map-` 前缀。
+## 常见问题
 
-## 第 2 步：装插件
-
-Figma 桌面版 → `Plugins → Development → Import plugin from manifest…` → 选 `plugin/manifest.json`。
-
-插件完全离线，只改当前文件的 `exportSettings`，不联网、不落盘。
-
-窗口标题带版本号（当前 `v6.1`）。**排查时先看标题**——不是 v6.1 就是还在跑旧代码，重新 Import 一次即可。
-
-改了插件代码后必须跑一遍回归测试（用真实稿子的图层名在假 Figma 里跑 `run()`）：
-
-```bash
-node plugin/sim_test.cjs <设计源.svg> [清单.csv]
-```
-
-通过条件：未选中时所有大屏帧都被遍历；选中一帧时只标该帧、其它帧保持 0；目标帧标记数 == 清单能对上的实例数。
-
-## 第 3 步：跑
-
-| 按钮 | 作用 |
+| 现象 | 检查 |
 | --- | --- |
-| **载入清单** | 用输入框里的清单（留空则用内置预设）|
-| **按命名自动推断** | 不写清单也能跑，按图层名前缀识别 |
-| **诊断** | 顶层节点分类、清单匹配类数/实例数、缺失与未登记图层 |
-| **导出预览** | 先出「将要标记什么」的 CSV，**不写入任何标记** |
-| **整理并标记** | 清旧标记 → 逐层写 `exportSettings` → 回读校验 |
-| **也标素材总板** | 额外给素材板标导出（会产生重复下载项，一般不用）|
-| **导出结果 CSV** | 把 Figma 里实际读到的 Export 导出来存档 |
-| **清空旧标记 / 移除旧板** | 重来、清理历史资产板 |
-
-正确顺序：**诊断 → 导出预览 → 整理并标记 → 导出结果 CSV → 蓝湖上传大屏稿这一张**。
-
-## 命名约定（与上游一致，别改）
-
-| 前缀 | 含义 | 例 |
-| --- | --- | --- |
-| `panelbg__` | 模块背景（底+切角+描边+发光）| `panelbg__agriculture` |
-| `card__` | 卡片外壳（底+边框+切角+内发光+分隔线）| `card__sales-kpi` |
-| `icon__` | 单个图标 | `icon__top-cow` |
-| `image__` / `photo__` | 照片、主视觉、品牌图 | `photo__factory` |
-| `chartref__` | 图表占位（**不导出**，由开发原生重建）| `chartref__sales__chart-forecast` |
-| `china-map-*` | 地图分层（底图/流向/点位）| `china-map-glow` |
-
-## 排错
-
-| 现象 | 原因 | 处理 |
-| --- | --- | --- |
-| 蓝湖里只有个位数下载项 | 只标了每个基名的第一个实例 | v6.1 的「整理并标记」会遍历所有实例 |
-| 某个帧一直是「已带 Export 0」 | v6 只认页面里**第一个**大屏帧，新稿在后面就永远标不到 | v6.1 起：**选中要上传的那一帧再点「整理并标记」**，没选就标所有大屏帧 |
-| 预览条数和实际标记数不一致 | 稿子里有同名图层被 Figma 加了 ` 1` 后缀 | 插件会归一后缀；仍不一致就重拖 SVG |
-| 「清单和稿子一个都对不上」 | 图层名被 Figma 拍平/重命名 | 点「诊断」看子级样例；或改「自动推断」 |
-| 标了但蓝湖还是没下载项 | 上传的是素材总板，或没进标注页 | 只上传大屏稿；到该稿的标注页验收 |
-| 想要矢量而不是位图 | 清单里没有单独声明 | 清单里把该行写成 `name,SVG` |
-
-## 与上下游的关系
-
-```
-big-screen-design-brief        → 任务书（画布/模块/四分类/出图 prompt）
-agent 写 HTML                  → 固定画布 + 静态模式 + data-el 命名
-html-screen-to-design-source   → 设计源 SVG（每层带 data-name + data-export）
-figma-lanhu-export-marker      → 本技能：Figma 里批量标记 → 蓝湖可下载
-帆软 / FVS 开发                → 按标注还原，图表用原生组件重建
-```
-
-## 一句话开工
-
-> 用 **figma-lanhu-export-marker** 帮我把这个设计源在 Figma 里标好导出，我要传蓝湖。
-
-我会先给你生成清单和实例统计（多少类、多少实例、哪些是多实例），再告诉你该怎么点。
+| 同名素材只有一个可下载 | 基名归一和每个实例的 Export |
+| 某张新稿漏标 | 全页清单是否包含它独有的名称 |
+| 预览数量与标记数量不同 | 顶层范围、重复导出父子层、素材总板和未登记标记 |
+| 清单无法匹配 | 导入后图层名是否被拍平或重命名 |
+| 已标记但蓝湖无法下载 | 实际上传的稿件、标注页和下载验证 |
+| 选中一帧后其他稿也变化 | 当前插件按全部 screen 执行，先核对页面范围 |

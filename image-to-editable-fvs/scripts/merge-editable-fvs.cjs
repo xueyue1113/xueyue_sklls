@@ -1,7 +1,7 @@
 'use strict';
 /**
  * 合并：擦除图表区的原图做底 + 原生图表叠加（数据可改）。
- * node merge-editable-fvs.cjs <擦除底图png> <原生版FVS> <输出FVS路径> [画布宽 画布高]
+ * node merge-editable-fvs.cjs <擦除底图png> <原生版FVS> <输出FVS路径> [坐标表.json] [画布宽 画布高]
  * 关键：用 fvs.readXML/writeXML 精确改 editor.tpl，绝不手工 replace HTML 实体
  *       （手工 replace 会导致 &amp;amp; 双重转义、帆软打不开）。
  */

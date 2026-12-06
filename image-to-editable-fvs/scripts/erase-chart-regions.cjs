@@ -1,7 +1,7 @@
 'use strict';
 /**
  * 从原生版 FVS 提取图表坐标，在参考图上擦除这些区域，生成"擦除底图"。
- * node erase-chart-regions.cjs <参考图> <原生版FVS> <输出擦除底图> [画布宽 画布高]
+ * node erase-chart-regions.cjs <参考图> <原生版FVS> <输出擦除底图> [坐标表.json] [画布宽 画布高]
  * 依赖：项目 packages/engine/fvs.cjs + jszip + sharp（用 FVS_ENGINE 指定引擎路径）。
  */
 const fs = require('node:fs/promises');

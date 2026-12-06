@@ -5,7 +5,7 @@ Copy this file, edit CONFIG, run it. Re-run it after every asset change — neve
 hand-patch the output. Everything here is idempotent.
 
 Design rules baked in:
-  * one font stack for all text, glows mapped from style buckets (not per-run guesses)
+  * preserve text fonts unless config requests an override; glows use style buckets
   * one `href` per image (never href + xlink:href — that doubles the file)
   * images stored as RGBA PNG, optional <defs>+<use> reuse while iterating
   * optional effects (clip / mask / css filter) applied only in "browser mode";

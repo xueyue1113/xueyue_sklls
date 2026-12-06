@@ -25,6 +25,7 @@ NS = '{http://www.w3.org/2000/svg}'
 
 def base_of(name):
     """card__mini-metric-12 -> card__mini-metric ; keep names that just end in digits."""
+    name = re.sub(r'\s+\d+$', '', name.strip())
     m = re.match(r'^(.*?)-\d+$', name)
     return m.group(1) if m else name
 
@@ -33,8 +34,6 @@ def collect(svg_path):
     root = ET.parse(svg_path).getroot()
     items = []
     for g in root.iter():
-        if g.tag not in (NS + 'g', NS + 'image'):
-            continue
         name = g.get('data-name') or ''
         fmt = g.get('data-export')
         if not name or not fmt:

@@ -1,63 +1,48 @@
-# 设计源 SVG 图层规范（以某乳品企业会员大屏为标杆）
+# 设计源 SVG 图层规范
 
-在真实项目上验证过的规范结构。标杆样本是一个 2752×1204 的暗色数据大屏：页面底色 + 页头/内容/明细表三段，每段下 6 个子层，切图与文字全部可编辑。
+用于 HTML 转分层设计稿的输出。整屏按模块组织，单个组件可直接保留其必要子层。
 
-## 核心原则
+## 图层与对象
 
-**不是一整张图。** SVG 按「模块 → 子层」组织，每层是可独立选择/替换的组件。文字永远是真实 `<text>`，绝不切进图片。图表是占位（`data-role="chart-reference"`），不含真实数据——数据在转 FVS 时用原生图表替换。
-
-## 层级结构
-
-```
-<g id="page-background" data-name="页面底色">        ← 整屏纯底色（1张）
-<g id="section-header" data-name="页头与顶部指标">
-  <g id="header-backgrounds">      ← 页头背景/品牌
-  <g id="header-metric-backgrounds"> ← 顶部指标舱背景
-  <g id="header-icons">            ← 图标
-  <g id="header-text">             ← 真实文字
-<g id="section-<模块名>" data-name="XX模块">
-  <g id="<m>-module-background">   ← 模块背景边框（不含内容！）
-  <g id="<m>-photos">              ← 照片/主视觉
-  <g id="<m>-card-backgrounds">    ← 指标卡/图表卡底框
-  <g id="<m>-charts">              ← 图表位置参考（占位，不含数据）
-  <g id="<m>-icons">               ← 业务图标
-  <g id="<m>-text">                ← 文字与数据（真实text）
-```
-
-每个模块都是同一套 6 个子层。缺的就省略，不塞进别的层。
-
-## 元素写法
-
-**背景/卡片/图表占位** 用 `<use>` 引用 `<defs>` 里的图：
+建议绘制顺序为页面背景、模块背景、卡底、照片/图表、图标、文字。真实层叠以原稿为准。
 
 ```xml
-<defs>
-  <image id="asset_011" .../>  <!-- 或 base64 -->
-</defs>
-<use href="#asset_011" x="15" y="192" width="735" height="499"
-     data-asset="module-agriculture.png" id="card-xxx"
-     data-role="card-background"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1236" height="144" viewBox="0 0 1236 144">
+  <g id="section-metrics" data-name="核心指标">
+    <g id="metric-backgrounds" data-layer="card-backgrounds">
+      <image id="member-card" data-name="card__member" data-export="PNG"
+             href="data:image/png;base64,..." x="0" y="0" width="400" height="144"/>
+    </g>
+    <g id="metric-icons" data-layer="icons">
+      <!-- 独立图标 -->
+    </g>
+    <g id="metric-text" data-layer="text">
+      <text id="member-label" data-name="panel-header__member"
+            x="80" y="40" fill="#c8dfec" font-size="24">会员总数</text>
+    </g>
+  </g>
+</svg>
 ```
 
-`data-role` 取值：`page-background` / `card-background` / `chart-reference` / `photo` / `icon`。
+示例中的图片 payload 需替换为实际 PNG。每个 ID 唯一，同类实例名称使用稳定后缀。
 
-**文字** 用真实 `<text>`：
+整屏按需要包含 module-background、card-backgrounds、photos、charts、icons、text 子层。缺少的类别可省略。分组保留业务含义，并确保用户能在目标工具选中资产与文字。
 
-```xml
-<text id="text-000" x="1376" y="34" fill="rgb(237,248,255)"
-      font-family="Microsoft YaHei, PingFang SC, Segoe UI"
-      data-name="panel-header__xxx">全球业务态势</text>
-```
+## 交付形式
 
-## 为什么这样分
+- 最终图片直接用 image 和一个内嵌 href。迭代中使用过 defs/use 时，在交付前展开引用。
+- 文字保留真实 text，记录字体及必要替换。
+- 卡底层包含背景、边框和装饰，采集时隐藏该卡的文字、图标、照片及图表。
+- 每个需要独立下载的资产声明 data-name 与 data-export。父层和子层同时声明时检查是否重复。
+- 纯色背景保留 rect，其他可靠矢量可保留 path 等节点。
+- data-role 描述 page-background、card-background、chart-reference、photo 或 icon。
 
-- **可维护**：改图表不动面板底框；改文案不动背景；换一张底图不影响文字层。
-- **蓝湖规范切图**：每个 `<use data-role="card-background">` 是一个独立切图，蓝湖里是一层层可选组件，不是一张扁平截图。
-- **SVG→FVS 忠实**：转换器按层读——`card-background` 落成 d-image、`text` 落成文字、`chart-reference` 落成原生图表占位。
+## 图表
 
-## 关键红线
+chartref__* 节点提供位置和视觉参考。需要后续转换成可编辑图表时，携带与业务对象对应的 data-chart-option，并核对实际转换引擎支持。
 
-1. 面板背景层里**不能有图表和文字**（inpaint 抠掉），否则后面叠原生图表/文字会双影。
-2. 图表层只是**位置占位**，不能把原图的图表像素切进去当"图表"——那样数据不可改，违背可编辑原则。
-3. 文字必须是 `<text>`，不能是 `<image>` 里的像素。
-4. 大背景是**纯底色/纹理**，不含任何模块或内容。
+图片像素本身无法恢复真实数据。图表参考切图、内嵌 option 和实际 FVS 原生组件在报告中分别说明。
+
+## 兼容处理
+
+目标工具对滤镜、遮罩、渐变文字和字体的支持需实际验证。需要烘焙效果时保留独立可编辑对象及视觉预览，并说明差异。默认模块结构与扁平结构均可使用，以可选择、可替换、可导出为验收依据。

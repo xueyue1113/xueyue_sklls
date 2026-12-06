@@ -119,7 +119,98 @@ AI 写的 SQL 通常语法通、逻辑看着顺，但高频踩同几个坑：`SE
 
 ```bash
 # .git/hooks/pre-commit
-python bin/sqlguard.py check $(git diff --cached --name-only --diff-filter=ACM | grep '\.sql$') || exit 1
+for f in $(git diff --cached --name-only --diff-filter=ACM | grep '\.sql
+```
+
+P0 未清零时退出码 1，提交被拦住。
+
+---
+
+## 规则清单（21 条：通用 17 + Doris 4）
+
+**通用（不绑库表）**
+
+| 级别 | ID | 规则 | 为什么危险 |
+| --- | --- | --- | --- |
+| P0 | S01 | 代码区出现全角标点 | 直接语法错误，或字面量匹配不到 |
+| P0 | S02 | 字符串里含零宽字符或弯引号 | 哨兵值 `'__ALL__'` 含隐藏字符 = 没过滤，肉眼看不出来 |
+| P0 | S03 | 除法没有 NULLIF 保护 | 分母为 0，占比列整列空白 |
+| P0 | S04 | NOT IN 子查询可能踩 NULL | 子查询有 NULL 时条件恒假，明细少几千行 |
+| P1 | S11 | SELECT * | 加字段就崩、传输放大、口径不清 |
+| P1 | S12 | 缺交付头注释（用途/口径/对账） | 三天后没人说得清这份数是怎么算的 |
+| P1 | S13 | 单字母或无意义表别名 | 多表关联时指错列 |
+| P1 | S14 | 制表符缩进 | 不同工具里排版炸开 |
+| P1 | S15 | 单行超过 120 字符 | 评审看不出结构 |
+| P1 | S16 | 关键字大小写混用 | 可读性、风格统一 |
+| P1 | S17 | 硬编码完整日期 | 时间一过就查不到数据，也没人发现 |
+| P1 | S18 | GROUP BY / ORDER BY 用列序号 | 改列顺序后结果错位 |
+| P1 | S19 | 逗号隐式连表 | 漏写条件时变成笛卡尔积 |
+| P2 | S21 | 查数仓表缺日期/分区条件 | 全表扫，慢且贵 |
+| P2 | S22 | 窗口函数取最新但排序键单薄 | 并列时取到哪条不确定 |
+| P2 | S23 | 用了 DISTINCT 掩盖重复 | 把根源问题盖住 |
+| P2 | S24 | 字符串与数字直接比较 | 隐式转换，可能走不到索引 |
+
+**Doris 方言（`--profile doris`）**
+
+| 级别 | ID | 规则 |
+| --- | --- | --- |
+| P0 | D01 | `GROUP_CONCAT` 写了 `SEPARATOR`（Doris 不支持） |
+| P1 | D02 | `LIMIT` 用逗号写法 |
+| P1 | D03 | 用 `ISNULL(x)` 当谓词 |
+| P2 | D04 | 对分区字段套函数 |
+
+判定只看 P0：P1/P2 是建议，不挡交付。综合分仅供横向比较，不做门禁。
+
+---
+
+## 目录结构
+
+```
+sql-standard/
+├── SKILL.md                 技能说明（agent 读这个，含五条铁律与标准流程）
+├── bin/
+│   ├── sqlguard.py          检查器：零依赖，Python 3.8+
+│   └── selftest.py          自检：22 个用例，跑一遍确认改规则没改坏
+├── rules/
+│   ├── common.json          17 条通用规则
+│   └── doris.json           4 条 Doris 规则
+├── references/
+│   ├── standard.md          SQL 规范正文（该写成什么样）
+│   ├── delivery.md          交付契约：头注释六项、对账要求
+│   └── dialects.md          方言对照（MySQL / Postgres / Doris）
+├── templates/
+│   ├── kpi_summary.sql      KPI 汇总
+│   ├── detail_drill.sql     明细下钻
+│   └── latest_record.sql    取最新一条
+└── cases/                   回归用例（must_fail 21 个 / must_pass 1 个）
+```
+
+改完规则后跑一次自检，确认没有误伤：
+
+```bash
+python bin/selftest.py     # 期望：22 通过 · 失败 0
+```
+
+---
+
+## 常见问题
+
+**它会不会误报？**
+P0 的四条几乎不会：全角标点、零宽字符、未保护除法、`NOT IN` + NULL 都是确定性问题。
+P1/P2 里有风格类规则（缩进、大小写、行宽），如果你团队已有自己的风格，改 `rules/common.json` 里的 `level` 把它降级或删掉即可，不影响 P0 门禁。
+
+**能加自己的规则吗？**
+能。`rules/*.json` 里 `type: regex` 的规则只需要 `pattern` + `fix`，照现有格式加一条即可；复杂逻辑写在 `bin/sqlguard.py` 里，然后用 `type: custom` 挂上去。
+
+**规则和模板可以分开用吗？**
+可以。模板（`templates/`）是给 agent 照抄的起点，检查器是给交付把关的，两者没有依赖关系。
+
+---
+
+## 许可
+
+MIT — 见本目录 [LICENSE](LICENSE)（仓库根还有一份 [LICENSE](../LICENSE)）。
+); do python bin/sqlguard.py check "$f" || exit 1; done
 ```
 
 P0 未清零时退出码 1，提交被拦住。

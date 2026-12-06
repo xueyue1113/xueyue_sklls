@@ -26,6 +26,14 @@ jobs:
           command -v node >/dev/null || { echo "node missing"; exit 1; }
           for f in $files; do echo "checking $f"; node --check "$f"; done
 
+      - name: Visual skill script regressions
+        run: python .github/scripts/test_visual_skill_scripts.py
+
+      - name: FVS reverse export regressions
+        run: |
+          python fvs-to-design-source/scripts/test_fvs_to_design.py
+          node --check fvs-to-design-source/scripts/capture_runtime.cjs
+
       - name: Python scripts compile
         run: |
           files=$(find . -name '*.py' -not -path './.git/*')

@@ -30,7 +30,7 @@ def main():
 
     index = {}
     for f in Path(args.assets).rglob('*'):
-        if f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.svg') and f.is_file():
+        if f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.svg', '.webp', '.gif', '.avif', '.bmp') and f.is_file():
             index.setdefault(hashlib.md5(f.read_bytes()).hexdigest(), []).append(f)
 
     root = ET.fromstring(Path(args.svg).read_text(encoding='utf-8'))

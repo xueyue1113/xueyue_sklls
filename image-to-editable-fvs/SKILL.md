@@ -1,119 +1,91 @@
 ---
 name: image-to-editable-fvs
-description: 把一张参考大屏图片转成「高还原 + 图表能装数据、用户能改」的 FineReport FVS。核心方法：原图做视觉底、擦除图表区、叠加原生图表。当用户说「照这个图做帆软大屏，要还原度高、数据能改、能装数据」「图片转 FVS 但图表要活的」「不要死图/贴图，要能在帆软里改数据的版本」时使用。上游接 big-screen-design-brief（产出含 ECharts 的 HTML 还原稿），下游是帆软设计器。
-allowed-tools:
-  - Bash
-  - Read
-  - Write
+description: Use when a user has a dashboard screenshot and wants a FineReport/FineVis/FVS 大屏文件 with editable chart data, KPI text, or other explicitly named components.
 ---
 
-# 参考图 → 高还原可编辑 FVS
+# 参考图转可编辑 FVS
 
-> **模型要求**：本技能全程以参考图为输入。执行它的模型必须**多模态**——能看图、
-> 能读图里的文字（OCR）、能判断图表区域和面板边界。纯文本模型做不了，别硬派。
+以参考图保留场景视觉，将用户需要修改的内容替换为实际 FVS 组件。先定义可编辑对象，再核对转换工程和运行环境。
 
+## 明确可编辑范围
 
+| 用户需要编辑 | 必须具备 |
+| --- | --- |
+| 图表数据 | 原生图表组件、有效数据集 |
+| KPI 数字、标签、单位 | 独立文本或数据组件，背景去除原文字 |
+| 筛选与联动 | 实际控件、参数和交互绑定 |
+| 面板、照片、品牌图 | 独立图层或素材，而非整屏烘焙图片 |
 
-把一张大屏参考图，做成**视觉像原图、图表数据能改**的 FVS。
+本 skill 自带的擦除与合并脚本实现“底图 + 原生图表”。合并只保留第一场景中的底图和原生图表，截图里的 KPI、标题、表格、筛选器仍是图片。用户需要这些对象可编辑时，使用项目支持的组件转换路径并逐项验收。
 
-## 为什么需要这个 skill（核心洞察）
+## 核对可用输入
 
-常规链路是「参考图 → agent 写 HTML 还原稿 → SVG → FVS」，但实测 **agent 写的 HTML 还原稿 SSIM 只有 0.41**（深蓝科技风乍看像，结构差很多）。走这条路，后面转什么格式都继承这个 0.41 的底子：
+先在用户给出的路径和当前工程中寻找以下材料。
 
-| 走 HTML 还原稿的方案 | 还原度 | 数据可改 |
-| --- | --- | --- |
-| 原生图表版 | 0.28 | ✅ |
-| 图表切图版 | 0.29 | ❌ |
-| HTML 还原稿本身 | 0.41 | - |
+- 原始参考图及目标画布尺寸。
+- 可复用的 FVS 模板、已有原生图表 FVS，或能生成这些组件的转换工程。
+- 图表数据与口径。只有截图时可提取可见值用于示意，来源标记清楚。
+- 可选 HTML/ECharts 原型，用于提供图表 option、配色和静态数据。
+- 需要实机验收时使用的 FineReport 服务和授权范围。
 
-而「整图做底图」能到 0.97，但数据改不了。
+引擎依赖是外部工程提供的 packages/engine/fvs.cjs，需导出 readXML、writeXML、imageWidget、loadBases，并可从该工程加载 jszip、sharp。本仓库没有提供该引擎、模板或 tools/svg-to-fvs.cjs、tools/fvs-shot-named.cjs。
 
-**正解：绕开低还原的 HTML 还原稿，直接以原图为视觉底。**
-1. 原图上把图表区精确擦除（周边面板色填充）—— 得到「擦除底图」
-2. 擦除底图做 FVS 的底层图片（非图表区 100% 还原）
-3. 叠加原生图表 widget + 数据集（图表区数据可改）
-4. 实测可达 **0.87**，且 7 个图表全部能在帆软设计器里改数据
+先核实文件与脚本帮助，再使用工程命令。服务端口和目录由当前项目决定。
 
-关键：HTML 还原稿这里**只用来提供图表**（它的 ECharts option 带完整数据和配色），不用来提供视觉。
+## 输入不足时的推进
 
-## 输入契约
+只有 PNG 时，先完成可编辑对象清单、坐标和数据来源整理。无法从图片恢复真实数据集。缺引擎或模板会阻止生成有效 FVS，此时说明具体缺项，并请求对应工程路径或模板。
 
-| 需要 | 来源 | 用途 |
-| --- | --- | --- |
-| 参考图（原图） | 用户提供 | 视觉底 + 擦除源 |
-| HTML 还原稿（含 ECharts，静态可渲染） | `big-screen-design-brief` 产出 | 采集原生图表 + 数据集 |
-| 转换引擎项目 | HTML转FVS应用 | 提供 `packages/engine/fvs.cjs` + jszip + sharp |
+用户只要求咨询或规划时，完成方案即可。用户要求实际 FVS 时，持续推进可执行步骤，最终列出仍缺少的生成或验证条件。
 
-HTML 还原稿必须满足：ECharts 能独立渲染（chart JS 库路径正确、canvas 数量 > 0）。**这是最容易踩的坑，见 pitfalls。**
+## 混合底图路线
 
-## 流程
+适用于用户接受场景/普通文本烘焙在底图、只要求图表数据可编辑的情况。
 
-设项目根目录为 `PROJ`（含 `packages/engine/fvs.cjs`、`node_modules`），所有 node 命令在 `PROJ` 下运行。
+1. 准备已经包含原生图表和有效数据集的 NATIVE_FVS。已有合格 FVS 可直接使用。
+2. 核对第一场景、画布宽高、原生图表数和坐标。HTML 图表采集按实际实例计数，兼容 ECharts 的 canvas/SVG 渲染方式。
+3. 在参考图上逐个测量需替换图表的区域，和原生 widget 一一对应，生成坐标表。
+4. 在副本中擦除原图表区，生成底图，再与原生图表合并。
 
-### 第 0 步：确认 HTML 还原稿的图表能渲染
+**只平移不缩放图表**：缩放图表 widget 会裁掉内部文字（65% 变「65...」）。用坐标表时只把图表中心平移到目标区，保留原始 width/height。确实需要改图表尺寸时，改内部 stringChartCollection 的 radius 等参数，不要拉 widget 外框。
+5. 检查包结构、组件、数据集与定位，最后在 FineReport 中打开和修改数据验证。
 
-```bash
-# 用浏览器打开 HTML，确认 canvas 数量 = 期望图表数、window.echarts 已定义、无 pageerror
+坐标格式与一个历史案例见 [measured-case.md](references/measured-case.md)。案例得分仅描述当时输入与环境。
+
+## 脚本调用
+
+在外部转换工程根目录设置引擎路径，输入输出均用绝对路径。下面使用 PowerShell。
+
+```powershell
+$env:FVS_ENGINE = (Resolve-Path -LiteralPath ".\packages\engine\fvs.cjs").Path
+node "<skill目录>/scripts/erase-chart-regions.cjs" "<参考图.png>" "<原生图表.fvs>" "<擦除底图.png>" "<chart-coords.json>" 1920 1080
+node "<skill目录>/scripts/merge-editable-fvs.cjs" "<擦除底图.png>" "<原生图表.fvs>" "<输出.fvs>" "<chart-coords.json>" 1920 1080
 ```
-若 ECharts 未定义，通常是 HTML 引用的 `assets/echarts.min.js` 缺失或路径不对——补齐整目录资源再继续。可借用项目 `tools/svg-to-fvs.cjs --charts-from <HTML目录>`，它会报「采到 0 个图表」的警告。
 
-### 第 1 步：生成「原生图表版 FVS」（只为拿图表组件）
+宽高使用实际画布。坐标表可省略，后面的画布参数也随之省略，脚本从 FVS 读取尺寸。已有坐标表时保证 refW/refH 与原图一致，每个 match 唯一对应一个图表。避免一个子串匹配多张图。
 
-用 HTML 还原稿 + 它的 SVG 设计源，走项目正常转换，关掉切图模式（`chartsAsSlices:false`），得到一份**带原生图表**的 FVS。这份 FVS 只要图表对，视觉难看没关系。
+当前脚本有以下限制，执行前按实际输入检查。
 
-```bash
-cd PROJ
-node tools/svg-to-fvs.cjs <design-labeled.svg> <临时名> --charts-from <HTML还原稿目录>
-```
-确认产物里 `d-chart-*` 组件数 = 图表数、数据集非空。记下这份 FVS 路径为 `NATIVE_FVS`。
+- 仅处理 stories[0] 的顶层 d-chart 组件，多场景和嵌套图表需先适配。
+- 擦除脚本按原图像素坐标做矩形填色，渐变/纹理背景可能留下矩形痕迹。
+- 合并脚本按坐标表平移图表中心，保留原图表尺寸。目标区域更小时仍可能超框。
+- 合并会清空图表 parent，将组件挂根。嵌套组件应先确认绝对坐标。
+- 保留原 ZIP 资源与 TableDataMap 数据段，输出另存文件。
 
-### 第 1.5 步：（推荐）量原图图表真实坐标
+## XML 与数据完整性
 
-HTML 还原稿的图表坐标是歪的（还原稿本身 SSIM 0.41）。要用原图图表的**真实位置**：放大原图逐块量出每个图表的 x/y/w/h（原图像素），存成 `chart-coords.json`（格式见 references/measured-case.md）。传给第 2、3 步的脚本。
+修改 editor.tpl 的 store 时，使用引擎 readXML 解码、修改对象后 writeXML 写回。手工替换实体容易双重转义。
 
-```bash
-export FVS_ENGINE="$(pwd)/packages/engine/fvs.cjs"
-node <skill>/scripts/erase-chart-regions.cjs <参考图> <NATIVE_FVS> <擦除底图.png> [chart-coords.json] [画布宽 画布高]
-```
-脚本自动从 `NATIVE_FVS` 读图表坐标，换算到参考图尺寸，用周边面板色填充擦除。画布宽高默认取 FVS 的 1920×1080。
+TableDataMap 的 RowData 可能包含私有编码，合并脚本保留该段原始文本。验收时实际比较数据集数量与内容，检查图表读取结果。原数据集为空时，原样保留也无法提供真实数据。
 
-### 第 3 步：合并成高还原可编辑 FVS
+## 验收与交付
 
-```bash
-node <skill>/scripts/merge-editable-fvs.cjs <擦除底图.png> <NATIVE_FVS> <输出.fvs> [chart-coords.json] [画布宽 画布高]
-```
-产物 = 1 张擦除底图 + 全部原生图表，数据集原样保留。
+包结构检查、浏览器预览和 FVS 实机验证分别记录。能生成 ZIP 文件只证明写出了文件。
 
-### 第 4 步：验收（必须实机截图，不许自评）
+- 在设计器中打开并逐个选中用户要求可编辑的对象。
+- 修改一组图表/KPI 测试数据，预览数值随之变化。
+- 检查空值、长标签、图表边界、底图残影、双影和表格完整性。
+- 在相同画布下截图核对原图，按需用 big-screen-design-brief 的相似度脚本定位差异。文字与数据另行核验。
+- 授权水印或环境遮挡需单独说明。当前相似度脚本没有自动遮罩，处理过的比较必须注明范围。
 
-装进帆软 `webapps/webroot/WEB-INF/reportlets/项目/…`，用项目 `tools/fvs-shot-named.cjs` 按 1920×1080 截图，再跑客观校验：
-
-```bash
-node tools/fvs-shot-named.cjs "项目/…/<输出名>.fvs" shot.png
-python <big-screen-design-brief>/scripts/verify_reference_match.py \
-  --reference <参考图> --render shot.png --threshold 0.70
-```
-得分 ≥ 0.70 且**人工看渲染图确认图表落在擦除区、无双影/黑边**才算完成。
-
-## 关键坑（血泪）
-
-1. **绝对不要手工 replace HTML 实体**：改 `editor.tpl` 的 `store` 属性时，手工 `&`→`&amp;` 等会产生 `&amp;amp;` 双重转义，帆软直接报「非常抱歉，出错了」。必须用 `fvs.readXML(raw)` 解码 → 改 JSON → `fvs.writeXML(root)` 写回。`merge-editable-fvs.cjs` 已封装正确做法。
-2. **ECharts 库路径**：HTML 还原稿引用 `assets/echarts.min.js` 时，采集目录里必须真的有这个路径的文件，否则图表静默采到 0 个。
-3. **擦除区与图表尺寸**：原生图表容器有 grid padding，内容比容器小。擦除区按容器尺寸擦可能露黑边。若右上等区域分数低，把擦除区按图表实际内容区收窄、填充色用面板纹理而非纯色。
-4. **图表 parent 必须清空**：原生图表的 `parent` 指向 d-group，合并删掉 group 后图表成孤儿、帆软不渲染（图表区空白）。合并脚本已清空 parent 并把图表挂根。
-5. **TableDataMap 必须保留原文**：`fvs.writeXML` 往返会破坏 RowData 的帆软私有逐行编码，图表读不到数据。合并脚本已用原文整段替换保护。
-6. **只平移不缩放图表**：缩放图表 widget 会裁掉内部文字（65% 变 "65..."）。用坐标表时只把图表中心平移到目标区，保留原始 width/height。若要改图表大小须改内部 stringChartCollection 的 radius 等参数。
-7. **未授权水印**：帆软未注册会显示「未注册功能」角标 + 图表区占位图标，正版设计器无此问题，不计入还原度归因。
-
-## 依赖
-
-- 项目引擎：`packages/engine/fvs.cjs`（导出 `readXML`/`writeXML`/`imageWidget`/`loadBases`）
-- node 包：`jszip`、`sharp`（脚本用 `createRequire(FVS_ENGINE)` 从项目加载，无需在 skill 内安装）
-- 校验：`big-screen-design-brief/scripts/verify_reference_match.py`（需 `pip install scikit-image pillow numpy`）
-- 环境：帆软 8075 服务需启动（实机截图用）
-
-## 一句话用法
-
-> 用 **image-to-editable-fvs** 把这张参考图做成帆软大屏：要还原度高、图表能改数据。原图 `<path>`，HTML 还原稿 `<path>`，画布 1920×1080。
-
-回报：实机 SSIM 分数、原生图表数、数据集是否非空、是否确认无双影/黑边。
+提供实际 FVS、预览与已验证的可编辑范围。若没有实机环境，明确标注“已生成，未经过 FineReport 实机验证”；若无法生成则写明所缺的引擎、模板或数据，列出已完成的准备工作。

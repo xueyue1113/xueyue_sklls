@@ -1,4 +1,5 @@
-// Figma → 蓝湖 图层整理与导出标记（v6.4，清单驱动）
+// Figma → 蓝湖 图层整理与导出标记（v6.5，清单驱动）
+// v6.5：自动推断与导出预览覆盖所有目标稿件，包含后续稿件独有素材。
 //
 // 目标：把设计源 SVG 导入 Figma 后，一次性把「该能下载的素材」全部标上 Export，
 //       并且**同一素材的每个实例都标**，再交给蓝湖插件上传。
@@ -24,7 +25,7 @@
 //
 // 完全离线：只改当前文件图层的 exportSettings，不联网、不写本地磁盘。
 
-const PLUGIN_VERSION = 'v6.4';
+const PLUGIN_VERSION = 'v6.5';
 
 figma.showUI(__html__, { width: 520, height: 720, title: '图层整理与导出标记 ' + PLUGIN_VERSION });
 
@@ -238,11 +239,17 @@ function buildRows(screenRoot) {
 }
 
 function previewCsv() {
-  const screen = roots().filter(function (r) { return classify(r) === 'screen'; })[0];
-  const rows = buildRows(screen);
-  const lines = [['序号', '素材基名', '图层名', '类型', '尺寸', '导出格式'].join(',')];
+  const screens = roots().filter(function (r) { return classify(r) === 'screen'; });
+  const rows = [];
+  screens.forEach(function (screen) {
+    buildRows(screen).forEach(function (row) {
+      row.frame = screen.name;
+      rows.push(row);
+    });
+  });
+  const lines = [['序号', '所属顶层', '素材基名', '图层名', '类型', '尺寸', '导出格式'].join(',')];
   rows.forEach(function (r, i) {
-    lines.push([i + 1, r.base, r.name, r.type, r.size, r.format].map(csvEsc).join(','));
+    lines.push([i + 1, r.frame, r.base, r.name, r.type, r.size, r.format].map(csvEsc).join(','));
   });
   figma.ui.postMessage({ type: 'csv', text: lines.join('\n'), filename: '导出预览_' + rows.length + '条.csv' });
   send('预览：将标记 ' + rows.length + ' 个实例（未写入任何标记）。', true,
@@ -298,14 +305,14 @@ function diagnose() {
       lines.push('      子级样例：' + kids(r).slice(0, 4).map(function (c) { return c.name; }).join('、'));
       const ready = info.total > 0 && ne >= info.total;
       lines.push('      → 应标 ' + info.total + '，实标 ' + ne + '：' +
-        (ready ? '✅ 这一帧可以上传蓝湖' : '❌ 还没标好，选中这一帧点「整理并标记」'));
+        (ready ? '✅ 这一帧可以上传蓝湖' : '❌ 还没标好，核对全页范围后点「整理并标记」'));
     }
   });
   lines.push('');
   lines.push('清单来源：' + SOURCE + '（' + Object.keys(MANIFEST).length + ' 类）');
   lines.push('预期：大屏稿上每个素材实例都带 1x Export；素材总板保持 0。');
   lines.push('');
-  lines.push('上传蓝湖只看一帧：先在图层面板里选中要传的那帧 → 整理并标记 → 上面的判定要显示 ✅ → 蓝湖只传这一帧。');
+  lines.push('整理并标记会处理当前 Page 的全部大屏稿。只处理一稿时先放到独立页面；核对结果后，在蓝湖上传时选中目标稿。');
   send('诊断完成，见下方日志。', true, lines);
 }
 
@@ -323,7 +330,8 @@ async function run(msg) {
   const lib = all.filter(function (r) { return classify(r) === 'lib'; })[0];
 
   // 清单
-  const count = applyManifest(msg.mode || 'manifest', msg.manifest, screen || figma.currentPage);
+  const manifestRoot = { children: targets };
+  const count = applyManifest(msg.mode || 'manifest', msg.manifest, manifestRoot);
   log.push('· 清单来源：' + SOURCE + '，' + count + ' 类');
 
   if (msg.type === 'manifest' || msg.type === 'auto') {

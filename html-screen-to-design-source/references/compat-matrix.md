@@ -1,48 +1,30 @@
-# Design-tool compatibility matrix
+# 设计工具导入兼容检查
 
-What survives an SVG import, what gets dropped, and what to do instead.
+以下是历史交付中观察到的风险，具体结果受目标工具、导入方式和版本影响。脚本检测用于定位，实际导入后确认最终表现。
 
-Tested against **Figma desktop** (SVG import + the Lanhu upload plugin) and **Lanhu**
-(蓝湖) design-source upload. MasterGo / Pixso behave like Figma for the items below;
-verify per version.
+| 特征 | 可能症状 | 处理 |
+| --- | --- | --- |
+| 内嵌 PNG image | 通常可作为独立图片导入 | 每图保留一个 href，交付原始资产 |
+| href 与 xlink:href 重复 payload | 文件变大 | 保留一个内嵌引用 |
+| mask、复杂滤镜或向量模糊 | 效果变化、图层丢失 | 在导出副本中烘焙受影响部分 |
+| 渐变文字 | 渐变丢失或文字变色 | 实际验证，按用户需要提供视觉版与可编辑方案 |
+| use 引用 | 实例合并、丢失或选中困难 | 交付前展开 |
+| CSS 图像滤镜、backdrop-filter | 效果丢失 | 捕获实际合成结果，标明背景适用范围 |
+| 缺少字体 | 替换字形、度量漂移 | 配置目标字体或说明替换 |
+| 多余包装组 | 需要多层进入才能选择 | 保留必要模块层级，移除冗余层 |
+| 重复实例名 | 自动附加空格数字后缀 | 归一基名，逐实例标记 |
+| 透明图片白边 | 边缘合成异常 | 检查原图 alpha 与捕获背景 |
 
-| SVG feature | Figma import | Lanhu (via Figma) | Recommended handling |
-| --- | --- | --- | --- |
-| `<image>` with `data:image/png;base64,…` | ✔ becomes an image fill | ✔ | keep, one `href` only |
-| `<image>` with `href` **and** `xlink:href` | ✔ | ✔ | don't — file size doubles |
-| `<image>` inside `<g clip-path>` | ✔ (clip becomes a frame clip) | ✔ | fine for photos |
-| `<g mask="url(#…)">` | ✖ mask lost, layer often dropped | ✖ | **bake the masked result into the PNG** |
-| `filter="url(#feDropShadow)"` on text | ✖ ignored (text still imports) | ✖ ignored | acceptable; bake if the glow is structural |
-| `filter` / `feGaussianBlur` on a vector group | ✖ group may be dropped | ✖ | bake at 2× into a PNG |
-| `fill="url(#grad)"` on `<text>` | ✖ renders solid black | ✖ | use a solid colour |
-| `fill="url(#grad)"` on a `<path>`/`<rect>` | ✔ | ✔ | fine |
-| `<use href="#id">` | ✖ copies lost or flattened | ✖ | **expand to `<image>` before delivery** |
-| CSS `style="filter: brightness(…)"` | ✖ ignored | ✖ | bake the filter into the PNG |
-| CSS `backdrop-filter` | ✖ | ✖ | bake the backdrop into the slice |
-| `opacity` attribute | ✔ | ✔ | fine |
-| `<text>` with `font-family` not installed | ✔ substituted, metrics shift | ✔ | pick a font both sides have; document it |
-| Deep wrapper `<g>` (module → group → card) | ✔ but you must double-click to reach children | ✖ "can only select the module" | **flatten wrappers**; elements at root |
-| 300+ root-level elements | ✔ | ✔ | preferred over deep nesting |
-| Duplicate layer names | ✔ renamed with ` 1`, ` 2` | ✔ | normalize when matching by name |
-| `id` with Chinese characters | ✔ | ✔ | fine, but avoid `/` |
-| `data-name` / `data-export` attributes | ignored (kept as custom data) | ignored | use them for your own tooling only |
+## 脚本与解释
 
-## Delivery checklist (run `scripts/figma_compat.py`)
+运行 scripts/figma_compat.py 查看兼容风险，scripts/asset_index.py 做字节级素材追溯。
 
-- [ ] 0 `mask` references
-- [ ] 0 gradient-filled `<text>`
-- [ ] 0 `<use>` elements
-- [ ] 0 images with duplicate `href` + `xlink:href`
-- [ ] 100% of embedded images are RGBA PNG
-- [ ] 0 assets with an opaque near-white border ring
-- [ ] no wrapper groups hiding selectable layers
-- [ ] every image baked byte-exists in the asset folder
+当前兼容脚本采用保守规则，会提示非 PNG、非 RGBA、白色边缘等情况。白色背景本身可能是设计意图，RGBA 也可能完全不透明。结合实际资产与渲染解释结果，记录接受的兼容差异。
 
-## Export marking (Figma → Lanhu)
+模块分组与 data-layer 子层由默认流水线生成。对照目标工具的选中粒度判断层级，不以全部根级元素为统一标准。
 
-- Mark **every instance** of a repeated asset, not just the first:
-  normalize `layer-name 3` → `layer-name`, `layer-name-3` → `layer-name`, then export-mark
-  all matches.
-- Names must be unique after normalization, or Lanhu shows duplicate download entries.
-- Keep one export format per asset family; mixing PNG and SVG in one family confuses the
-  download list.
+## 导出标记
+
+同一素材基名可以有多个实例。每个实例在 Figma 中应有合适的 Export 设置。基名归一用于关联清单，实例计数保留。
+
+data-name/data-export 服务于本地脚本。导入后检查 Figma 实际图层名，再通过插件设置 Export。需要蓝湖下载时，上传后的标注页下载验证作为独立步骤。

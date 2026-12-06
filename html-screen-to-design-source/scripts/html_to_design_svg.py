@@ -42,13 +42,16 @@ ROLE_PREFIXES = (
     ('panelbg__', 'card-background'),
     ('card__', 'card-background'),
     ('photo__', 'photo'),
+    ('image__', 'photo'),
+    ('illustration__', 'photo'),
     ('icon__', 'icon'),
     ('chartref__', 'chart-reference'),
     ('title-bar-bg', 'card-background'),
     ('filter-bar-bg', 'card-background'),
+    ('table-bg', 'card-background'),
 )
 SEMANTIC_PREFIXES = (
-    'page-bg', 'panelbg__', 'card__', 'photo__', 'icon__', 'chartref__',
+    'page-bg', 'panelbg__', 'card__', 'photo__', 'image__', 'icon__', 'chartref__',
     'chart__', 'title', 'panel-header', 'filter-bar', 'bg-top',
     'illustration__', 'title-bar-bg', 'filter-bar-bg', 'table-bg',
 )
@@ -334,9 +337,10 @@ def build_text_svg(measure, width, height, font, assets=None):
             tx, anchor = x, 'start'
         ty = y + h * 0.82
         weight = t.get('fontWeight') or '400'
+        family = font or t.get('fontFamily') or 'Microsoft YaHei'
         attrs = ('data-name="text__%03d" x="%.2f" y="%.2f" font-size="%.2f" '
                  'font-weight="%s" fill="%s" font-family="%s" text-anchor="%s"') % (
-                     n + 1, tx, ty, fs, esc(weight), esc(color), esc(font), anchor)
+                     n + 1, tx, ty, fs, esc(weight), esc(color), esc(family), anchor)
         names = t.get('names') or []
         semantic = next((nm for nm in names if relevant(str(nm))), '')
         if semantic:
@@ -363,7 +367,7 @@ def write_manifest(out, svg_path, jobs, boxes, stats, chart_count):
     md = ['# 分层 SVG 设计源 · 自动生成清单', '',
           '- 产物：`%s`' % svg_path.name,
           '- 画布：见 SVG 根元素',
-          '- 字体：统一 Microsoft YaHei',
+          '- 字体：默认保留 DOM 字体，显式 --font 时统一替换',
           '- 图片：全部内嵌 base64（无相对路径）', '',
           '## 图层统计', '',
           '| 项 | 数量 |', '| --- | ---: |',
@@ -444,7 +448,7 @@ def restore_painter_order(svg_path, assets):
             return 1
         if has_img and nm.startswith('chartref__'):
             return 2
-        if has_img and nm.startswith(('icon__', 'photo__', 'illustration__')):
+        if has_img and nm.startswith(('icon__', 'photo__', 'image__', 'illustration__')):
             return 3
         if has_text:
             return 4
@@ -511,7 +515,7 @@ def main():
     ap.add_argument('--height', type=int, required=True)
     ap.add_argument('--charts-dir', default=None,
                     help='directory containing ECharts HTML; export + inject chart options')
-    ap.add_argument('--font', default='Microsoft YaHei')
+    ap.add_argument('--font', default=None, help='explicit uniform font override; default preserves measured font families')
     ap.add_argument('--project-root', default=None)
     ap.add_argument('--browser', default=None)
     ap.add_argument('--scale', type=int, default=2, help='slice device scale factor')

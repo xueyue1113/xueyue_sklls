@@ -1,8 +1,8 @@
 # html-screen-to-design-source
 
 An agent skill that turns a **rendered** HTML dashboard (fixed-canvas "big screen") into a
-**layered, pixel-verified SVG design source** that imports cleanly into Figma, Lanhu,
-MasterGo or any design-handoff tool.
+**layered SVG design source** with real text and independent assets. Pixel comparison,
+asset tracing and actual target-tool import are separate verification steps described in SKILL.md.
 
 Built from a real delivery: a 2752×1204 production dashboard with 40 cards, 35 icons,
 11 charts, a layered China map and 191 live text runs, handed off to BI developers.
@@ -34,7 +34,7 @@ result.
 ```bash
 # this skill lives in a monorepo: one repo, one folder per skill
 git clone https://github.com/xueyue88888888-arch/xueyue_sklls ~/skills-src
-ln -s ~/skills-src/html-screen-design-source ~/.config/alma/skills/html-screen-to-design-source
+cp -R ~/skills-src/html-screen-to-design-source ~/.claude/skills/
 
 # or install just this one
 npx skills add xueyue88888888-arch/xueyue_sklls@html-screen-to-design-source
@@ -54,8 +54,9 @@ Just ask in natural language:
 > Use **html-screen-to-design-source** on this screen: HTML at `page/index.html`,
 > cut assets at `assets/`, canvas `2752×1204`.
 
-The agent will freeze the page, measure it, slice by element type, assemble the SVG,
-verify with pixel diffs, audit design-tool compatibility, and report:
+The workflow measures the page, slices by element type and assembles an SVG. The
+orchestrator runs a compatibility audit; pixel comparison and asset tracing are
+run separately. Historical results from one delivery were:
 
 ```
 overall strong diff       1.91%
@@ -84,7 +85,7 @@ asset match rate         104/104 layers → 79 files, 0 unmatched
 2. **Measure** — Playwright at canvas size, DPR 1. Never hand-place from CSS.
 3. **Slice by type** — in-place + 1px expansion for anything with an outer glow; bake
    `backdrop-filter`; empty chart `data` to split layers; photos as RGBA PNG.
-4. **Assemble** — one idempotent build script from a clean base; one font stack; glows from
+4. **Assemble** — one idempotent build script from a clean base; preserve measured fonts or explicitly override them; glows from
    style buckets; one `href` per image.
 5. **Verify** — compare against the same page rendered with the same font; targets:
    overall strong < 2.5%, non-text < 1%, text placement median < 2px.
@@ -113,7 +114,7 @@ examples/config.example.json  config for build_svg.py
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](../LICENSE).
 
 Contributions welcome, especially: adapters for other chart libraries, a MasterGo/Pixso
 compat table, and CI recipes that run `figma_compat.py` on every build.

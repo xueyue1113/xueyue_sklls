@@ -55,8 +55,7 @@ def main(root='.'):
         elif len(desc) < 40:
             warnings.append('%s: description is very short — write it so the agent knows WHEN to use it'
                             % d.name)
-        if 'allowed-tools' not in fm:
-            warnings.append('%s: no `allowed-tools` declared' % d.name)
+        # allowed-tools is optional across hosts with different tool names.
 
     for w in warnings:
         print('::warning::%s' % w)

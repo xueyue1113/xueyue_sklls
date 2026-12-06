@@ -6,6 +6,10 @@
 import argparse, re, sys
 from pathlib import Path
 
+for stream in (sys.stdout, sys.stderr):
+    if hasattr(stream, 'reconfigure'):
+        stream.reconfigure(encoding='utf-8', errors='replace')
+
 ap = argparse.ArgumentParser()
 ap.add_argument('--html', required=True)
 ap.add_argument('--charts-dir', default=None, help='HTML所在目录，用于检查本地资源(JS/图片)是否存在')
@@ -34,18 +38,21 @@ else:
 # 2) 双命名
 dn = len(re.findall(r'data-name=', html_check))
 de = len(re.findall(r'data-el=', html_check))
-check(dn > 0, 'data-name 命名', f'找到 {dn} 处；下游 svg2fvs 只认 data-name 白名单前缀')
-check(de > 0, 'data-el 命名', f'找到 {de} 处；建议 data-el/data-name 双写')
+check(dn + de > 0, '稳定命名', f'data-name {dn} 处，data-el {de} 处；至少提供一种，转换后核对 SVG data-name')
 
 # 3) 语义白名单前缀
 whitelist = ['page-bg', 'title-bar-bg', 'panel-header', 'filter-bar', 'table-header', 'table-rows',
-             'panelbg__', 'card__', 'chartref__', 'photo__', 'icon__', 'page-bg__']
+             'panelbg__', 'card__', 'chartref__', 'photo__', 'image__', 'illustration__',
+             'table-bg', 'icon__', 'page-bg__']
 hit = [w for w in whitelist if w in html_check]
-check(len(hit) >= 3, '语义前缀覆盖', f'命中 {len(hit)} 类: {", ".join(hit)}；建议至少 3 类')
+check(bool(hit), '语义前缀覆盖', f'命中 {len(hit)} 类: {", ".join(hit)}；按实际组件种类检查')
 
 # 4) 真实 DOM 文本
 text_runs = len(re.findall(r'>\s*[^<>\d\s][^<>]{0,40}\s*<', html_check))
-check(text_runs >= 10, '真实文本节点', f'约 {text_runs} 个；文字必须是 DOM 文本' if text_runs < 10 else f'{text_runs} 个')
+if text_runs:
+    check(True, '真实文本节点', f'约 {text_runs} 个；仍需在渲染结果核对文字完整性')
+else:
+    results.append((None, '真实文本节点', '静态扫描未识别到文字；核对是否为纯图组件、数字或运行时生成文本'))
 
 # 5) 禁用 CSS（检查去注释后的内容）
 banned = []

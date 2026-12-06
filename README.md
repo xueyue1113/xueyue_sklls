@@ -1,13 +1,13 @@
 # Agent Skills — Design Hand-off · FineReport FVS · Data Quality
 
-**6 skills, three tracks:** turn design work into deliverable files · turn a dashboard image into a
+**7 skills, three tracks:** turn design work into deliverable files · turn a dashboard image into a
 FineReport FVS you can still edit · keep SQL and spreadsheet results auditable.
 
-**6 个技能，三条链路：** 设计稿交付 / 帆软 FVS 还原 / 数据质量与 SQL。
+**7 个技能，三条链路：** 设计稿交付 / 帆软 FVS 还原与反推 / 数据质量与 SQL。
 面向 Claude Code、Alma、WorkBuddy 或任何能读文件的助手——每个技能都是一个文件夹，装法见 [Install](#install)。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Skills](https://img.shields.io/badge/skills-6-brightgreen.svg)](#whats-in-here)
+[![Skills](https://img.shields.io/badge/skills-7-brightgreen.svg)](#whats-in-here)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](issues)
 
 > Online tools & notes — [xueyue.zckj.store](https://xueyue.zckj.store)
@@ -18,15 +18,15 @@ FineReport FVS you can still edit · keep SQL and spreadsheet results auditable.
 
 | Track | Skill | What it does | Reach for it when |
 | --- | --- | --- | --- |
-| **Design hand-off** | **[big-screen-design-brief](big-screen-design-brief/)** | Reference image → element inventory → four-way split (**CSS / vector / AI-generated image / data chart**) → brief + image prompts, plus a visual bar (glow discipline, type scale, depth, spacing rhythm) | A designer says "make it look like this" and you need a sliceable *and good-looking* screen |
+| **Design hand-off** | **[big-screen-design-brief](big-screen-design-brief/)** | Dashboard briefs, reference decomposition, and scoped edits to existing KPI cards, icons and frames | A new screen needs planning, or an existing screen needs a specific visual change |
 | **Design hand-off** | **[html-screen-to-design-source](html-screen-to-design-source/)** | Freezes the page, measures the DOM, slices by element type, assembles a layered SVG, verifies pixel by pixel, audits design-tool compatibility | You have the HTML and need a design source + downloadable slices |
 | **Design hand-off** | **[figma-lanhu-export-marker](figma-lanhu-export-marker/)** | Figma plugin + manifest generator: batch-organize layers and mark **every instance** of every asset for export before uploading to Lanhu | Imports land in Figma, but only a handful of images are downloadable |
-| **FineReport FVS** | **[image-to-editable-fvs](image-to-editable-fvs/)** | Reference screenshot → FVS with live numbers: the image becomes the visual base, chart regions are erased and native charts overlaid. Measured 0.87 similarity, every chart editable | "Make the dashboard look exactly like this picture, but let me change the data" |
+| **FineReport FVS** | **[image-to-editable-fvs](image-to-editable-fvs/)** | Screenshot + external FVS engine/template → visual background with native editable charts; other editable objects require separate components | A dashboard screenshot must become an FVS with explicitly defined editable objects |
+| **FineReport FVS** | **[fvs-to-design-source](fvs-to-design-source/)** | Existing FVS + current runtime → offline HTML, layered SVG, current assets and text audit | FVS text or effects changed and the Figma/Lanhu delivery needs updating |
 | **Data quality** | **[sql-standard](sql-standard/)** | Data-governance-grade SQL standard plus a zero-dependency gate: 17 database-agnostic rules + a Doris profile (21 total), dialect cheat-sheet, delivery contract, three templates | Any SQL is about to ship — report datasets, drill-downs, batch jobs, ad-hoc queries |
 | **Data quality** | **[agent-table-dedup](agent-table-dedup/)** | Makes an agent find duplicate keys across many Excel/CSV files reliably: copy-paste prompt, 60-second verification checklist, trap fixtures | "Find duplicate invoice numbers across these sheets" — and the result must be auditable |
 
-Two of them (`sql-standard`, `agent-table-dedup`) are independent; the other four chain into the two
-pipelines below.
+Two of them (`sql-standard`, `agent-table-dedup`) are independent; the five visual skills support the design and FVS pipelines below.
 
 ---
 
@@ -50,7 +50,13 @@ big-screen-design-brief → (agent writes HTML) → html-screen-to-design-source
 sql-standard (gate before delivery)      agent-table-dedup (auditable duplicate list)
 ```
 
-If you only want one thing, install that one skill and ignore the rest — they do not depend on each other.
+**D. Updated FVS → current design materials**
+
+```
+FVS + actual FineReport preview → fvs-to-design-source → HTML / layered SVG / assets → figma-lanhu-export-marker
+```
+
+For a local visual edit, use the design skill directly. For an FVS output, also verify the external engine, template and runtime dependencies described in that skill.
 
 ---
 
@@ -80,8 +86,10 @@ npx skills add xueyue88888888-arch/xueyue_sklls@html-screen-to-design-source
 
 | Skill | Needs |
 | --- | --- |
-| `html-screen-to-design-source` | `pip install playwright numpy pillow` + a Chromium/Edge binary |
-| `big-screen-design-brief`, `image-to-editable-fvs` | a **multimodal** model with vision + OCR (text-only models fabricate copy and coordinates); `image-to-editable-fvs` also needs Node.js for its two `.cjs` scripts |
+| `html-screen-to-design-source` | Python with Playwright, NumPy, Pillow + a Chromium/Edge binary; image reconstruction also needs OpenCV |
+| `big-screen-design-brief` | vision/OCR for image input; Pillow, NumPy and scikit-image only when using the reference-comparison script |
+| `image-to-editable-fvs` | vision/OCR + Node.js + an external FVS engine/template providing jszip and sharp; FineReport for actual runtime verification |
+| `fvs-to-design-source` | Python 3 + Pillow for original-size PNG conversion, Node.js, Playwright, an installed browser and the corresponding FineReport preview |
 | `figma-lanhu-export-marker` | Figma desktop (to run the plugin) + Python 3 for the manifest script |
 | `sql-standard` | Python 3.8+ only — `bin/sqlguard.py` has zero third-party dependencies |
 | `agent-table-dedup` | nothing beyond the agent itself |
@@ -96,6 +104,7 @@ npx skills add xueyue88888888-arch/xueyue_sklls@html-screen-to-design-source
 | `big-screen-design-brief` | "Use **big-screen-design-brief** on this reference image and give me the element inventory and four-way split first." |
 | `figma-lanhu-export-marker` | "Use **figma-lanhu-export-marker** to mark every asset instance in this SVG for export." |
 | `image-to-editable-fvs` | "Use **image-to-editable-fvs**: keep this picture's look, but charts must be native and data-editable." |
+| `fvs-to-design-source` | "Use **fvs-to-design-source** on this updated FVS and synchronize its current text, visuals and assets into HTML and SVG for Lanhu." |
 | `sql-standard` | `python bin/sqlguard.py check your.sql` (add `--profile doris` for Doris) — or ask the agent to run the gate |
 | `agent-table-dedup` | "Use **agent-table-dedup** to find duplicate invoice numbers in these files and give me the auditable list." |
 
@@ -120,18 +129,18 @@ flowchart LR
 
 ---
 
-## Why HTML first (even for FineReport / FVS)
+## Choose the requested deliverable
 
-If a client asks for a **FineReport FVS / FineVis / BI big screen**, don't hand-author it by
-describing panels. Write HTML first:
+An existing HTML component can be edited directly. A design-source request continues through SVG and asset export. An actual FVS request requires an available engine/template and verification of the specific editable components. Existing suitable source files can be reused at each stage.
 
-1. **Writing HTML is what a general agent does best** — and HTML renders for real, so it can be
-   measured and diffed.
-2. **HTML → SVG → annotation** is mechanical; the hard thinking stays in the design.
-3. The developer then rebuilds panels from specs, and **charts are rebuilt with native FVS
-   components** — the design source's charts are placeholders that only fix position and size.
+| Requested output | Route |
+| --- | --- |
+| KPI card/icon/frame refinement | Edit the selected component, render locally and in dashboard context |
+| Figma/Lanhu design handoff | HTML → layered SVG + assets → export marking |
+| Editable FVS | Verify engine/template → build native components → inspect the FVS in FineReport |
+| Updated FVS design handoff | Extract the selected FVS revision → capture its runtime → verify HTML/SVG and current assets |
 
-The division of labour is written into both skills so nobody expects a runnable FVS file:
+For the design-handoff route:
 
 | Stage | Owner | Output |
 | --- | --- | --- |
@@ -142,7 +151,9 @@ The division of labour is written into both skills so nobody expects a runnable 
 
 ---
 
-## Numbers from the real delivery
+## Historical delivery measurements
+
+The following values describe earlier inputs and environments. Validate the current deliverable against its requested visual and editing requirements.
 
 | Metric | Value |
 | --- | --- |
@@ -165,6 +176,7 @@ coordinates, skipping a mask that would have made Figma drop the background enti
 ├── html-screen-to-design-source/     SKILL.md + scripts/ + references/ + examples/
 ├── figma-lanhu-export-marker/        SKILL.md + plugin/ + scripts/
 ├── image-to-editable-fvs/            SKILL.md + scripts/ + references/
+├── fvs-to-design-source/             SKILL.md + scripts/ + references/ + agents/
 ├── sql-standard/                     SKILL.md + bin/ + rules/ + cases/ + templates/
 ├── agent-table-dedup/                SKILL.md + references/
 ├── install.ps1 / install.sh          sync skills into the local Alma directory
@@ -196,7 +208,7 @@ MIT — see [LICENSE](LICENSE).
 <details>
 <summary><b>中文速览（点击展开）</b></summary>
 
-**这个仓库是什么**：6 个独立技能，装到你的 agent 里就能用，彼此不依赖。
+**这个仓库是什么**：7 个技能，装到你的 agent 里就能用，可按交付需要衔接。
 
 | 链路 | 技能 | 一句话 |
 | --- | --- | --- |
@@ -204,6 +216,7 @@ MIT — see [LICENSE](LICENSE).
 | 设计交付 | `html-screen-to-design-source` | HTML → 分层 SVG + 整套切图，逐像素验收 |
 | 设计交付 | `figma-lanhu-export-marker` | Figma 插件：把每个素材实例都标上可导出，再传蓝湖 |
 | 帆软 FVS | `image-to-editable-fvs` | 参考图做视觉底、擦除图表区、叠加原生图表，数据能改 |
+| 帆软 FVS | `fvs-to-design-source` | 已修改 FVS → 当前 HTML、分层 SVG、素材与实际文案核对 |
 | 数据质量 | `sql-standard` | 17 条通用 SQL 规则 + Doris 方言，`sqlguard` 零依赖拦截 |
 | 数据质量 | `agent-table-dedup` | 让 agent 跨表查重不出静默错误，产出可交审计的清单 |
 
@@ -213,7 +226,6 @@ WorkBuddy 建技能后导入该文件夹的 `SKILL.md`；其他助手把文件�
 **模型要求**：吃参考图的三条路（`big-screen-design-brief`、`html-screen-to-design-source` 的图片入口、
 `image-to-editable-fvs`）必须用能看图、能读图中文字的多模态模型，纯文本模型会编文案和坐标。
 
-**一条经验**：一张大屏约 90% 是 CSS 与矢量，真正需要 AI 出图的通常只有 5–7 张（实景、航拍、产品摆拍）。
-先分清这个比例，返工少一半。
+**按交付选择流程**：局部改卡片直接修改并预览；需要设计源再导出 SVG；需要实际 FVS 时先确认外部引擎和模板。素材分类按当前内容判断。
 
 </details>

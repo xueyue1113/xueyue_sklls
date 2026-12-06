@@ -40,7 +40,7 @@ description: SQL 交付规范与质量门禁（数据治理级，通用不绑库
 # 检查一个文件（通用规则）
 python bin/sqlguard.py check sql/x.sql
 
-# 带方言规则（doris / mysql / postgres）
+# 带方言规则（当前提供 doris；mysql/postgres 需自行补充规则文件，格式同 doris.json）
 python bin/sqlguard.py check sql/x.sql --profile doris
 
 # 从标准输入读（复制粘贴场景）
