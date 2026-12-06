@@ -77,6 +77,7 @@ asset match rate         104/104 layers → 79 files, 0 unmatched
 | `scripts/verify_diff.py` | baseline-vs-candidate diff: overall / text / non-text strong%, worst regions |
 | `scripts/figma_compat.py` | audits the six import-breaking features, non-zero exit for CI |
 | `scripts/asset_index.py` | proves every embedded image exists on disk; writes the usage list |
+| `scripts/check-fvs-contract.cjs` | 12-assert check that a sample SVG maps correctly through a given svg2fvs engine |
 
 ## Method in one screen
 
@@ -92,6 +93,45 @@ asset match rate         104/104 layers → 79 files, 0 unmatched
 6. **Adapt** — bake masks / CSS filters / gradient text, expand `<use>`, flatten wrapper
    groups, RGBA everything, mark every export instance.
 7. **Package** — asset folders, usage list, hash traceability, self-check report.
+
+## Hand-off to FVS (svg2fvs service)
+
+The same layered SVG also converts **directly into a FineReport FVS file** through our
+`svg2fvs` service — [xueyue.zckj.store/tools/svg2fvs](https://xueyue.zckj.store/tools/svg2fvs).
+You get real text components, native charts when a chart option is embedded, and native
+filter controls when the filter layer is named. The service reads `data-name` / `data-role`
+against a fixed whitelist, so the SVG has to use it.
+
+We ship a 12-point contract check that runs a sample SVG through the production parser
+(`packages/engine/svg2fvs.cjs`) and asserts every mapping below. Run it on your own engine:
+
+```bash
+node scripts/check-fvs-contract.cjs --engine <path/to/svg2fvs.cjs>
+# or set FVS_ENGINE and drop --engine
+```
+
+**What the service reads**
+
+| In the SVG | Service behaviour |
+| --- | --- |
+| `data-role="page-background / card-background / chart-reference / photo / icon"` | mapped to `page-bg__ / panelbg__ / chartref__ / photo__ / icon__` |
+| `data-name="page-bg__* · panelbg__* · card__* · bg-top*"` | background / card layer |
+| `data-name="panel-header__* · title-bar-bg__* · table-bg__* · table-header__* · table-rows__* · filter-bar__* · filter-bar-bg__*"` | real text component / table / filter region |
+| `chartref__*` + `data-chart-option="<base64 ECharts option>"` | native chart with data; unsupported chart types fall back to a slice |
+| `<image href="data:image/...;base64,...">` | only inline base64 is accepted; relative paths are dropped |
+
+**Four hard rules (each one bites if skipped)**
+
+1. Whitelist prefixes need a **double underscore** — `panel-header__x` groups; `panel-header_x` does not.
+2. `data-name` must sit on the **element itself**. `data-role` is read per element and is **not inherited from a parent group**; a child image with no `data-name` gets an empty name and drops out of the background layer.
+3. Name the filter region explicitly: `filter-bar-bg__*` (the box) plus `filter-bar__*` (the labels), or the filter turns into a flat image with no controls.
+4. Inject chart data with `inject_chart_options.py` — it writes a double-quoted `data-chart-option` holding base64. Raw JSON in a single-quoted attribute is not parsed.
+
+**What still needs checking in FVS** — text stays editable and charts stay native only when the
+engine supports the chart type; unsupported types degrade to a slice. `formatter` and other
+functions do not survive JSON and must be re-verified in the real FVS. Fonts may be substituted.
+Full boundary notes: `references/pipeline-gaps-and-guide.md`; naming whitelist:
+`references/semantic-layering.md`.
 
 ## Repository layout
 

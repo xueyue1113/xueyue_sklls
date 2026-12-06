@@ -73,6 +73,8 @@ dry-run 仍会打开页面并运行页面脚本。对本地副本使用，先处
 
 同类实例名称加稳定后缀。文字类别按真实用途设置，现有页面没有筛选器时保留其原有语义。
 
+交给 svg2fvs 服务转 FVS 时，有四条实测核对过的硬规则：①白名单前缀必须双下划线（`panel-header__x` 归组，`panel-header_x` 不归组）；②`data-name` 写在元素自身上，`data-role` 不继承祖先组；③筛选控件显式标 `filter-bar-bg__*`（框）与 `filter-bar__*`（文字），否则转出来是死图；④图表数据用 `inject_chart_options.py` 注入（双引号属性 + base64），不要手写裸 JSON。
+
 数据注入命令如下。
 
 ```powershell
@@ -128,4 +130,4 @@ python scripts/build_layers_from_image.py --help
 
 ## 收尾
 
-交付实际 SVG、必要素材、预览与验证结果。分别说明文字是否可编辑、图表是否携带数据、是否经过转换引擎和目标工具验证，以及字体替换或修补痕迹。FVS 的实际交付另按 image-to-editable-fvs 执行。
+交付实际 SVG、必要素材、预览与验证结果。分别说明文字是否可编辑、图表是否携带数据、是否经过转换引擎和目标工具验证，以及字体替换或修补痕迹。若目标是 FVS：规范 SVG 可以直接交本站 svg2fvs 服务（https://xueyue.zckj.store/tools/svg2fvs）转换，产出真实文字组件、原生图表与原生筛选控件；命名与结构需满足 references/semantic-layering.md 的白名单。只有"手上仅有一张图片、拿不到 HTML 与分层 SVG"时才走 image-to-editable-fvs。交付前可用 `node scripts/check-fvs-contract.cjs --engine <svg2fvs.cjs 路径>`（或设 FVS_ENGINE）自检命名与结构是否被引擎识别，12 项断言全过才算结构适配。

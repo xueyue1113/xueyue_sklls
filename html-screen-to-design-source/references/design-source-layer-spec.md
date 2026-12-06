@@ -26,7 +26,7 @@
 
 示例中的图片 payload 需替换为实际 PNG。每个 ID 唯一，同类实例名称使用稳定后缀。
 
-整屏按需要包含 module-background、card-backgrounds、photos、charts、icons、text 子层。缺少的类别可省略。分组保留业务含义，并确保用户能在目标工具选中资产与文字。
+整屏按需要包含 module-background、card-backgrounds、photos、charts、icons、text 子层，有筛选栏时补 filter-bar 子层（`filter-bar-bg__*` 框 + `filter-bar__*` 文字）。缺少的类别可省略。分组保留业务含义，并确保用户能在目标工具选中资产与文字。
 
 ## 交付形式
 
@@ -35,7 +35,8 @@
 - 卡底层包含背景、边框和装饰，采集时隐藏该卡的文字、图标、照片及图表。
 - 每个需要独立下载的资产声明 data-name 与 data-export。父层和子层同时声明时检查是否重复。
 - 纯色背景保留 rect，其他可靠矢量可保留 path 等节点。
-- data-role 描述 page-background、card-background、chart-reference、photo 或 icon。
+- data-role 描述 page-background、card-background、chart-reference、photo 或 icon，只在元素自身生效、不继承祖先组。
+- 转 FVS（本站 svg2fvs 服务）时：data-name 前缀用双下划线（`panel-header__x`，单下划线不归组），且 data-name 必须写在元素自身上——只在组上写 data-role、子图没有 data-name，子图 name 会为空并丢出背景层。
 
 ## 图表
 
