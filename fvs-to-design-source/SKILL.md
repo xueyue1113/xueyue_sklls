@@ -32,3 +32,30 @@ Python 3 解析使用标准库，原尺寸 PNG 转换使用 Pillow。运行核�
 交付至少包含 `index.html`、`design.svg`、`assets/`、`texts.csv`、`asset-manifest.json`、`verification.json`、运行与还原预览、交付说明。写明来源哈希、采集时间、页面、缺失项、文案冲突、字体依赖以及设计工具导入的实际验证状态。原始 FVS 中的数据库连接和查询定义应留在源文件内。
 
 复用同目录 `html-screen-to-design-source/scripts/asset_index.py` 验证 SVG 图片均能对应磁盘素材，复用 `figma-lanhu-export-marker/scripts/build_manifest.py` 生成导出清单。根据画面差异继续修正，完成后运行 `scripts/test_fvs_to_design.py` 和仓库校验。
+
+
+## 闭环：FVS → 契约HTML → 分层SVG → FVS
+
+用户要「改 HTML 调版 → 重出 SVG → 转回 FVS」时走这条闭环，反推产物必须适配 `html-screen-to-design-source` 的输入契约：
+
+1. `scripts/fvs_to_design.py <fvs> --out <dir> --story 0 --prepare` 提取 model/source-store/assets。
+2. 可选增强：`scripts/capture_runtime_page.cjs --url <预览URL> --out <dir>` 采集运行态 `runtime.png` + `dom.json`（真实字体/字号/颜色/坐标/渐变；截图前已隐藏水印与调试钮）。
+3. `scripts/fvs_to_contract_html.py --dir <dir> --out <dir>/loop --echarts <本地echarts.min.js> [--fvs <源fvs>] [--dom <dir>/dom.json] [--values <转录值json>]` 生成契约 HTML。**通用、数据驱动**：卡片文字/字体/网格来自 `.ec`，图表类型/配色/系列来自 `.chart`，数值来自数据集 SQL 常量/RAND 中值；`--dom`/`--values` 只是可选增强，不得把任何一份大屏的类目/数值/卡片写死进脚本。
+4. `html-screen-to-design-source/scripts/preflight_html.py --html loop/index.html --charts-dir loop` 必须 0 失败。
+5. `html-screen-to-design-source/scripts/html_to_design_svg.py --html loop/index.html --out loop/svg --width <W> --height <H> --charts-dir loop --project-root <含playwright的工程>` 产出分层 SVG 并注入图表 option。
+6. 契约校验 `html-screen-to-design-source/scripts/check-fvs-contract.cjs`（或 `packages/engine/svg2fvs.cjs` 的 `parseSvg`），再 `tools/svg-to-fvs.cjs <svg> <out.fvs>` 回转换，报 images/texts/charts/chartBlank/warnings。
+
+高保真视图（非闭环编辑用）另走 `scripts/capture_runtime_page.cjs` + `scripts/build_runtime_source.cjs`：原始素材引用原文件、仅烘焙引用不到的渲染面、文字用运行态 DOM 真实样式。无运行态时退路为 `scripts/build_offline_svg.py`。
+
+## 经验与坑（复用清单）
+
+详见 [反推经验与坑](references/fvs-reverse-lessons.md)。每条都是实测踩过的，改代码前先读：
+
+- 显示文字取 `props.values`；`props.value` 可能是旧值。数据集绑定的 `d-text` 其 `values` 是 dict（source/formatter）不是字符串，离线无值→用运行态 DOM 或转录值补，不得跳过导致「指标卡消失」。
+- `.ec`=报表块、`.chart`=VanChart，经 `props.configFile`→`resources` 映射；报表块/图表在运行态是 canvas，DOM 里没有它们的文字，别指望 DOM 采到卡内数字。
+- 能引用的原始素材一律引用原文件，**不准烘焙**；只烘焙引用不到的渲染面（图表 canvas/iframe/报表块 canvas）。
+- 水印 id 前缀 `c2VydmVyLXdhdGVybWFyaw` 会反复重挂、调试悬浮钮 `#data-sentinel-button` 也要去：截图前注入持久 CSS 隐藏；**禁止事后盖色块**（会切到图表）。
+- 渐变标题是 `background-clip:text`：高保真视图读渐变 stops 用 linearGradient/背景裁剪还原；但契约 HTML 禁用该 CSS，改用纯色近似。
+- 契约 HTML 硬要求：STATIC_MODE、固定 px 画布、data-name 双下划线写在元素自身、真实文本节点、无 background-clip:text/backdrop-filter/mask、本地 echarts.init。
+- 网格单位 RowHeight/ColumnWidth ÷95250≈px，FRFont size ÷8=px；数据集 SQL 字面常量可离线取真值、RAND 取中值、真查库离线取不到→「—」或转录值并标明来源。
+- 技能必须通用：不得为单份大屏写死类目/数值/卡片/配色；per-file 数据只作可选输入。
