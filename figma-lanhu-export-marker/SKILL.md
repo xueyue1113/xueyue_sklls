@@ -28,7 +28,7 @@ python scripts/build_manifest.py "<设计源.svg>" -o "<manifest.csv>"
 
 同一基名出现格式冲突时，生成器告警并采用首次格式，交付前按实际资产意图处理冲突。若节点同时给父组和子节点声明导出，检查是否有重复切图。
 
-没有导出属性时，可使用插件“按命名自动推断”，也可先补足明确的导出属性。自动推断主要识别 panelbg__、card__、icon__、image__、photo__、china-map-。chartref__ 默认排除，用户需要图表参考切图时在清单显式声明。
+没有导出属性时，可使用插件“按命名自动推断”，也可先补足明确的导出属性。自动推断主要识别 panelbg__、card__、icon__、image__、photo__、bg-top、table-bg、china-map-。`page-bg`（含 `page-bg__*`）与 `chartref__` 默认排除，用户需要图表参考切图时在清单显式声明，或上游 `html_to_design_svg.py` 传 `--export-charts`。
 
 ## 第二步载入插件与检查范围
 
@@ -71,6 +71,10 @@ node plugin/sim_test.cjs "<设计源.svg>" "<manifest.csv>"
 模拟测试核对多帧标记行为，不能证明 Figma 实际导入或蓝湖下载成功。仓库的 .github/scripts/test_visual_skill_scripts.py 还覆盖不同稿件独有素材的自动推断与全页预览。
 
 最终报告列出目标稿件、素材类别数、实例数、格式冲突、未匹配项、实际标记数和验证状态。诊断日志中的“可以上传”只作操作提示，实际导出仍按清单逐项核对。
+
+## 与上游闭环衔接
+
+与 `fvs-to-design-source` 和 `html-screen-to-design-source` 形成闭环时，上游生成的 `design-layered.svg` 已满足三项前置对齐：①每个可导出 `<g>` 的 `id` 与 `data-name` 一致（Figma 导入后图层名可直接匹配清单）；②相同哈希素材已按 `<base>`、`<base>-2`… 命名（经 `build_manifest.py` 归一为 1 类 × N 实例）；③`page-bg` 与默认 `chartref__` 不带 `data-export`，且纯文字层不带 `data-export`。先跑 `build_manifest.py` 再跑 `node plugin/sim_test.cjs <SVG> <manifest.csv>`，全部命中后再进 Figma 桌面端操作。
 
 ## 常见问题
 

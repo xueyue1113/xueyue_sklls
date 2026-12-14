@@ -77,7 +77,7 @@ def sublayer_of(el, name):
         return 'card-backgrounds'
     if name.startswith('chartref'):
         return 'charts'
-    if name.startswith(('photo__', 'illustration__')):
+    if name.startswith(('photo__', 'image__', 'illustration__', 'china-map-')):
         return 'photos'
     if name.startswith('icon__'):
         return 'icons'

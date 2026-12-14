@@ -42,6 +42,7 @@ python scripts/html_to_design_svg.py --html "<index.html>" --out "<输出目录>
 | --dry-run | 通过浏览器发现节点，预览切图任务与配置 |
 | --layer-structure module 或 flat | 模块分组或扁平结构 |
 | --filters auto、yes 或 no | 按实际表单控件生成筛选语义 |
+| --export-charts | 额外给 `chartref__*` 打 `data-export="PNG"`（默认跳过，与 Figma/蓝湖插件一致） |
 
 dry-run 仍会打开页面并运行页面脚本。对本地副本使用，先处理自动刷新或其他副作用。
 
@@ -93,8 +94,9 @@ option 的键优先与 chartref 的 data-name 完全一致。注入器先匹配�
 - 半透明卡底若已烘焙周围背景，只用于对应位置。需要可复用透明卡底时另做透明捕获并复核视觉。
 - 图表截图作为视觉参考，明确标注数据可编辑范围。
 - 需要透明的资产保存为 RGBA PNG。转换颜色模式只增加 alpha 通道，白底去除需独立处理。
-- 交付 SVG 每张图片使用一个内嵌 href，文字保留 text，ID 唯一。
-- 默认保留有意义的模块分组和子层，展开 use 引用，移除影响选中的多余包装层。
+- 交付 SVG 每张图片使用一个内嵌 href，文字保留 text（含 `letter-spacing` 与 `Range` 实测坐标），`<g>` 同步写入与 `data-name` 对齐的唯一 `id`（保障 Figma 导入后图层名不丢失），`<image>` 自身携带 `data-name` 与 `data-role`（满足 `svg2fvs` 不继承祖先组的硬规则）。
+- 可导出切图只在 `<g>` 上标记 `data-export="PNG"`：`page-bg` 不标记，`chartref__` 默认不标记（需要图表参考切图时传 `--export-charts`），避免与 `figma-lanhu-export-marker` 冲突或重复计数。
+- 默认保留有意义的模块分组和子层，展开 use 引用，移除影响选中的多余包装层；`label_svg_semantics.py` 保留 `image__`/`table-bg`/`bg-top`/`china-map-` 语义并保持 `<defs>` 位于根级。
 
 图层规范见 [design-source-layer-spec.md](references/design-source-layer-spec.md)。
 

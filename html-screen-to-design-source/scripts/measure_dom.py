@@ -89,18 +89,32 @@ JS = r"""
     return found;
   };
   document.querySelectorAll('*').forEach(el => {
-    const hasText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
-    if (!hasText) return;
-    const r = el.getBoundingClientRect();
+    const textNodes = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
+    if (!textNodes.length) return;
+    const er = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
-    if (r.width < 1 || r.height < 1) return;
+    if (er.width < 1 || er.height < 1) return;
     if (cs.visibility === 'hidden' || cs.display === 'none') return;
+    // Measure actual glyph box via Range so flex justify-content/align-items centering
+    // and padding are reflected in exact (x, y, w, h) coordinates.
+    let r = er;
+    let fromRange = false;
+    try {
+      const range = document.createRange();
+      range.setStartBefore(textNodes[0]);
+      range.setEndAfter(textNodes[textNodes.length - 1]);
+      const rr = range.getBoundingClientRect();
+      if (rr.width >= 0.5 && rr.height >= 0.5) {
+        r = rr;
+        fromRange = true;
+      }
+    } catch (e) {}
     out.text.push({text: el.textContent.replace(/\s+/g, ' ').trim(), tag: el.tagName,
       cls: String(el.className || ''), dataName: semanticOf(el), names: namesOf(el),
       x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2),
-      w: +r.width.toFixed(2), h: +r.height.toFixed(2),
+      fromRange,
       fontSize: cs.fontSize, fontWeight: cs.fontWeight, fontFamily: cs.fontFamily, color: cs.color,
-      textAlign: cs.textAlign, letterSpacing: cs.letterSpacing, lineHeight: cs.lineHeight,
+      textAlign: fromRange ? 'start' : cs.textAlign, letterSpacing: cs.letterSpacing, lineHeight: cs.lineHeight,
       textShadow: cs.textShadow, opacity: cs.opacity, transform: cs.transform});
   });
 

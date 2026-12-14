@@ -36,6 +36,8 @@ def resource_member(value, resources, names, suffix=''):
 
 def semantic_name(widget):
     name = str(widget.get('name') or widget['id'])
+    if widget['type'] == 'd-image' and ('页面底色' in name or re.search(r'\bpage-?bg\b', name, re.I)):
+        return 'page-bg__' + widget['id'][:8]
     match = re.search(r'(?:panelbg__|card__|icon__|image__|photo__|china-map-)[\w\-]+', name)
     if match:
         return match.group(0)
@@ -120,6 +122,7 @@ def load_model(source, output, story_index=0):
                     (output / png).parent.mkdir(parents=True, exist_ok=True)
                     with Image.open(io.BytesIO(raw)) as image:
                         if getattr(image, 'is_animated', False):
+                            item['is_animated'] = True
                             warnings.append('Animated source uses its first frame: ' + widget['id'])
                         image.convert('RGBA').save(output / png, format='PNG')
                     item['render_asset'] = png.as_posix()
@@ -250,13 +253,13 @@ def build_design(model, runtime, output):
         layer_id = export_name if names[export_name] == 1 else export_name + '-' + str(names[export_name])
         attrs = {'id': layer_id, 'data-name': export_name,
                  'data-fvs-id': widget['id'], 'data-parent': widget['parent']}
-        if captured.get('visual') or source_image or captured.get('runs'):
-            attrs['data-export'] = 'PNG'
-        group = ET.SubElement(root, 'g', attrs)
         all_runs = captured.get('runs') or []
         baked = captured.get('render_mode') == 'baked-native'
         runs = [] if baked else all_runs
         asset = (widget.get('render_asset') or widget['source_asset']) if source_image else (captured.get('background') if runs else captured.get('visual'))
+        if asset and not export_name.startswith('page-bg'):
+            attrs['data-export'] = 'PNG'
+        group = ET.SubElement(root, 'g', attrs)
         if widget.get('background_color'):
             ET.SubElement(group, 'rect', {**{key: str(value) for key, value in rect.items()}, 'fill': widget['background_color']})
         if asset:

@@ -244,9 +244,11 @@ def classify(svg_text: str, allow_filters: bool = True) -> ET.Element:
         else:
             groups['other'].append(r)
 
-    semantic_image_re = re.compile(r'^(page-bg|title-bar-bg|filter-bar-bg|card__|panelbg__|bg-top|chartref__|icon__|photo__|illustration__)', re.I)
+    semantic_image_re = re.compile(r'^(page-bg|title-bar-bg|filter-bar-bg|table-bg|card__|panelbg__|bg-top|chartref__|icon__|photo__|image__|illustration__|china-map-)', re.I)
     semantic_images = []
     for el in body:
+        if el.tag == Q('defs'):
+            continue
         dn = str(attrs(el).get('data-name', '')).strip()
         has_img = any(True for _ in el.iter(Q('image')))
         if has_img and dn and semantic_image_re.match(dn):

@@ -39,6 +39,7 @@ os.environ.setdefault('PYTHONIOENCODING', 'utf-8')
 # Roles and name prefixes that are eligible for slicing.
 ROLE_PREFIXES = (
     ('page-bg', 'page-background'),
+    ('bg-top', 'photo'),
     ('panelbg__', 'card-background'),
     ('card__', 'card-background'),
     ('photo__', 'photo'),
@@ -46,13 +47,14 @@ ROLE_PREFIXES = (
     ('illustration__', 'photo'),
     ('icon__', 'icon'),
     ('chartref__', 'chart-reference'),
+    ('china-map-', 'photo'),
     ('title-bar-bg', 'card-background'),
     ('filter-bar-bg', 'card-background'),
     ('table-bg', 'card-background'),
 )
 SEMANTIC_PREFIXES = (
     'page-bg', 'panelbg__', 'card__', 'photo__', 'image__', 'icon__', 'chartref__',
-    'chart__', 'title', 'panel-header', 'filter-bar', 'bg-top',
+    'chart__', 'china-map-', 'title', 'panel-header', 'filter-bar', 'bg-top',
     'illustration__', 'title-bar-bg', 'filter-bar-bg', 'table-bg',
 )
 FALLBACK_BLOCKS = '.panel,.card,.kpi,.chart-card,.glass-card,[data-name],[data-el]'
@@ -304,19 +306,24 @@ def make_config(jobs, boxes, measure, width, height, font, out=None):
     }
 
 
-def build_text_svg(measure, width, height, font, assets=None):
+def build_text_svg(measure, width, height, font, assets=None, export_charts=False):
     """Emit real <text> runs from measure_dom output, with centered alignment.
 
-    Also emits empty <g data-name="..."> placeholders for each asset so
-    build_svg.py can fill in the base64 <image> for that group.
+    Also emits empty <g id="..." data-name="..."> placeholders for each asset so
+    build_svg.py can fill in the base64 <image> for that group and Figma preserves
+    semantic layer names on import.
     """
     lines = [make_base_svg(width, height).split('></svg>')[0] + '>']
     # Painter order: large backgrounds first, small overlays last.
     def area(item):
         spec = item[1]
         return float(spec.get('w', 0)) * float(spec.get('h', 0))
-    for name, _ in sorted((assets or {}).items(), key=area, reverse=True):
-        lines.append('  <g data-name="%s" data-export="PNG"></g>' % esc(name))
+    for name, spec in sorted((assets or {}).items(), key=area, reverse=True):
+        role = (spec or {}).get('role') or role_of(name)
+        exportable = (role != 'page-background') and (export_charts or role != 'chart-reference')
+        exp_attr = ' data-export="PNG"' if exportable else ''
+        role_attr = ' data-role="%s"' % esc(role) if role else ''
+        lines.append('  <g id="%s" data-name="%s"%s%s></g>' % (esc(name), esc(name), role_attr, exp_attr))
     n = 0
     for t in measure.get('text', []):
         raw = str(t.get('text') or '').strip()
@@ -341,6 +348,9 @@ def build_text_svg(measure, width, height, font, assets=None):
         attrs = ('data-name="text__%03d" x="%.2f" y="%.2f" font-size="%.2f" '
                  'font-weight="%s" fill="%s" font-family="%s" text-anchor="%s"') % (
                      n + 1, tx, ty, fs, esc(weight), esc(color), esc(family), anchor)
+        ls = str(t.get('letterSpacing') or '').strip()
+        if ls and ls not in ('normal', '0px', '0'):
+            attrs += ' letter-spacing="%s"' % esc(ls)
         names = t.get('names') or []
         semantic = next((nm for nm in names if relevant(str(nm))), '')
         if semantic:
@@ -448,7 +458,7 @@ def restore_painter_order(svg_path, assets):
             return 1
         if has_img and nm.startswith('chartref__'):
             return 2
-        if has_img and nm.startswith(('icon__', 'photo__', 'image__', 'illustration__')):
+        if has_img and nm.startswith(('icon__', 'photo__', 'image__', 'illustration__', 'china-map-')):
             return 3
         if has_text:
             return 4
@@ -528,6 +538,8 @@ def main():
                     help='module = regroup into 模块→6子层 for design-tool handoff; flat = keep as generated')
     ap.add_argument('--max-fallback', type=int, default=60,
                     help='when the HTML has no data-name: keep at most N largest blocks')
+    ap.add_argument('--export-charts', action='store_true',
+                    help='also mark chartref__* groups with data-export="PNG" for Lanhu reference slices')
     args = ap.parse_args()
 
     html = Path(args.html).resolve()
@@ -650,7 +662,8 @@ def main():
     # 4. base SVG (real text from measure) + config -> build_svg.py
     config = make_config(jobs, boxes, measure, args.width, args.height, args.font, out)
     base_text, text_count = build_text_svg(measure, args.width, args.height,
-                                           args.font, config['assets'])
+                                           args.font, config['assets'],
+                                           export_charts=args.export_charts)
     base_path = work / 'base.svg'
     base_path.write_text(base_text, encoding='utf-8')
     config['base_svg'] = str(base_path.resolve())

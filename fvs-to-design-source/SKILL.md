@@ -34,16 +34,24 @@ Python 3 解析使用标准库，原尺寸 PNG 转换使用 Pillow。运行核�
 复用同目录 `html-screen-to-design-source/scripts/asset_index.py` 验证 SVG 图片均能对应磁盘素材，复用 `figma-lanhu-export-marker/scripts/build_manifest.py` 生成导出清单。根据画面差异继续修正，完成后运行 `scripts/test_fvs_to_design.py` 和仓库校验。
 
 
-## 闭环：FVS → 契约HTML → 分层SVG → FVS
+## 闭环：FVS ↔ 契约HTML ↔ 分层SVG ↔ Figma/蓝湖 & FVS
 
-用户要「改 HTML 调版 → 重出 SVG → 转回 FVS」时走这条闭环，反推产物必须适配 `html-screen-to-design-source` 的输入契约：
+用户要「反推大屏做改版/调版 → 同步 Figma/蓝湖切图 或 转回可编辑 FVS」时走这条统一闭环，使 `fvs-to-design-source`、`html-screen-to-design-source`、`figma-lanhu-export-marker` 三者共享同一份 `design-layered.svg` 枢纽产物：
 
-1. `scripts/fvs_to_design.py <fvs> --out <dir> --story 0 --prepare` 提取 model/source-store/assets。
-2. 可选增强：`scripts/capture_runtime_page.cjs --url <预览URL> --out <dir>` 采集运行态 `runtime.png` + `dom.json`（真实字体/字号/颜色/坐标/渐变；截图前已隐藏水印与调试钮）。
-3. `scripts/fvs_to_contract_html.py --dir <dir> --out <dir>/loop --echarts <本地echarts.min.js> [--fvs <源fvs>] [--dom <dir>/dom.json] [--values <转录值json>]` 生成契约 HTML。**通用、数据驱动**：卡片文字/字体/网格来自 `.ec`，图表类型/配色/系列来自 `.chart`，数值来自数据集 SQL 常量/RAND 中值；`--dom`/`--values` 只是可选增强，不得把任何一份大屏的类目/数值/卡片写死进脚本。
+1. `scripts/fvs_to_design.py <fvs> --out <dir> --story 0 --prepare` 提取 `model.json`、`source-store.json`、原图（静态 WebP/GIF 自动无损转 PNG 到 `render_asset`；动图 WebP/GIF 自动标 `is_animated: true` 保留动画源文件）以及 `.ec`/`.chart` 配置。
+2. 可选增强：`scripts/capture_runtime_page.cjs --url <预览URL> --out <dir> --model <dir>/model.json --runtime-root <含playwright的工程> [--user <账号> --pass <密码> | --storage-state <auth.json>]` 采集运行态 `runtime.png` + `dom.json`（含 `themeVars`、`byWidget` 精确样式、基于 Canvas2D 裁切栈跟踪与 Range 字形测量的 `workbooks` 文本坐标、实采 `VanCharts.instances` 图表真实数据、以及每个可见 `d-iframe` 的透明隔离图 `assets/baked/iframe_<id8>.png`；截图前自动等待可见图表/报表块就绪并注入持久 CSS 隐藏水印与调试钮）。离线无服务时可跳过。
+3. `scripts/fvs_to_contract_html.py --dir <dir> --out <dir>/loop --echarts <本地echarts.min.js> [--fvs <源fvs>] [--dom <dir>/dom.json] [--values <转录值json>] [--overrides <改版覆盖json>]` 生成契约 HTML。**通用、数据驱动**：
+   - `d-image` 对 `is_animated` 动图直接引用并拷贝原始动画源文件（`.webp`/`.gif`）进 HTML `assets/`，静态非 PNG 图引用无损 `render_asset`，保留 `opacity`/`object-fit`，并按 `asset_sha256` 把相同素材归一到同一语义基名（`base`、`base-2`…）供下游蓝湖多实例合并；
+   - `d-text-title`/`d-text` 离线即可直接读取 `props.values`（含 `styleConfig` 主题色变量与渐变停靠色），传 `--dom` 时按 `widgetId` 精确融合；
+   - `d-workbook-x` 优先采用运行态实采 `dom.workbooks`（含 DOM 富文本与 Canvas 单元格精确坐标/字号/配色），离线按 `38100 EMU/px`、FRFont `size/8`、`.//foreground` 与 `horizontal_alignment`（`2=左/0=中/4=右`）解析可见已用网格，识别 `ColWidthHighlightAction`/`RowHeightHighlightAction` 隐藏辅助列并在公式（`${=A2}`、`FORMAT`、`IF`、`value()`）中求值，保留每个 `<RichChar styleIndex>` 独立字号颜色与 `<Format>` 百分比格式，跳过 `<O t="Image">` 二进制节点；
+   - `d-chart-*` 读取落盘 `.chart`（`source_asset`）并融合实采 `dom.charts`（含横向条形图 `d.x` 为值 / `d.y` 为类目、`DefinitionMap` 组合图、`GradientStyle` 渐变、`ConditionAttr` 条件配色、`AxisRange` 范围与步长、`AttrLabel` 后缀及小数位数、`GaugeDetailStyleAttr` 仪表盘与几何自适应 X 轴标签间隔），生成纯 JSON 可序列化的本地 ECharts；
+   - `d-iframe` 自动复用隔离透明截图（或裁切 `runtime.png` 兜底）；
+   - `--overrides` 支持通用改版叠加：`{fontScale, textReplace:{old:new}, cards:{name:{label,number,unit,rows}}, charts:{name:{...}}}`。
 4. `html-screen-to-design-source/scripts/preflight_html.py --html loop/index.html --charts-dir loop` 必须 0 失败。
-5. `html-screen-to-design-source/scripts/html_to_design_svg.py --html loop/index.html --out loop/svg --width <W> --height <H> --charts-dir loop --project-root <含playwright的工程>` 产出分层 SVG 并注入图表 option。
-6. 契约校验 `html-screen-to-design-source/scripts/check-fvs-contract.cjs`（或 `packages/engine/svg2fvs.cjs` 的 `parseSvg`），再 `tools/svg-to-fvs.cjs <svg> <out.fvs>` 回转换，报 images/texts/charts/chartBlank/warnings。
+5. `html-screen-to-design-source/scripts/html_to_design_svg.py --html loop/index.html --out loop/svg --width <W> --height <H> --charts-dir loop --project-root <含playwright的工程>` 产出分层 SVG（含唯一 `id`、`data-name`、`data-export`、`data-chart-option` 与 `letter-spacing`）。再用 `asset_index.py`（0 unmatched）与 `figma_compat.py`（0 issues）验收。
+6. **双出口收口**：
+   - **设计交付出口（Figma / 蓝湖）**：`figma-lanhu-export-marker/scripts/build_manifest.py loop/svg/design-layered.svg -o loop/svg/manifest.csv` → `node figma-lanhu-export-marker/plugin/sim_test.cjs loop/svg/design-layered.svg loop/svg/manifest.csv` 验证 100% 图层可标 → Figma 插件标记后上传蓝湖。
+   - **FVS 回流出口**：`html-screen-to-design-source/scripts/check-fvs-contract.cjs`（或引擎 `parseSvg`）契约自检 → `tools/svg-to-fvs.cjs loop/svg/design-layered.svg out.fvs` 回转可编辑 FVS，报 `images/texts/charts/chartBlank/warnings`。
 
 高保真视图（非闭环编辑用）另走 `scripts/capture_runtime_page.cjs` + `scripts/build_runtime_source.cjs`：原始素材引用原文件、仅烘焙引用不到的渲染面、文字用运行态 DOM 真实样式。无运行态时退路为 `scripts/build_offline_svg.py`。
 
@@ -51,11 +59,11 @@ Python 3 解析使用标准库，原尺寸 PNG 转换使用 Pillow。运行核�
 
 详见 [反推经验与坑](references/fvs-reverse-lessons.md)。每条都是实测踩过的，改代码前先读：
 
-- 显示文字取 `props.values`；`props.value` 可能是旧值。数据集绑定的 `d-text` 其 `values` 是 dict（source/formatter）不是字符串，离线无值→用运行态 DOM 或转录值补，不得跳过导致「指标卡消失」。
-- `.ec`=报表块、`.chart`=VanChart，经 `props.configFile`→`resources` 映射；报表块/图表在运行态是 canvas，DOM 里没有它们的文字，别指望 DOM 采到卡内数字。
-- 能引用的原始素材一律引用原文件，**不准烘焙**；只烘焙引用不到的渲染面（图表 canvas/iframe/报表块 canvas）。
+- 显示文字取 `props.values`；`props.value` 可能是旧值。数据集绑定的 `d-text` 其 `values` 是 dict（source/formatter）不是字符串，离线无值时用数据集常量、运行态 DOM 或转录值补，不得跳过也不得用宽松坐标误吞邻近单位。
+- `.ec`=报表块、`.chart`=VanChart，落盘路径在 `model.json` 的 `source_asset`（`assets/native-configs/*.ec|.chart`）；切勿把 ZIP 内部 `configFile` 当磁盘路径读取。
+- `.ec` 精确网格单位为 **38100 EMU = 1px**，FRFont `size / 8.0 = px`，前景颜色位于嵌套节点 `.//foreground`，`horizontal_alignment` 为 `2=left / 0=center / 4=right`；且 `RowHeight`/`ColumnWidth` 常带尾部空行空列与 `ColWidthHighlightAction` 隐藏辅助列（如 `A2`）；必须只计可见已用行列、剥离 `<text>` 内 XML 换行符、跳过 `<O t="Image">` 二进制内容。
+- 能引用的原始素材一律引用原文件（**动图 WebP/GIF 必须直接保留并拷贝原动画文件到 HTML `assets/`**，静态 WebP/GIF 用无损 PNG `render_asset`），**不准烘焙**；只烘焙引用不到的渲染面（图表 canvas / 透明隔离 `d-iframe` / 报表块 canvas），且数据库未连接时的红叉报错面板不得当正常画面烘焙。
 - 水印 id 前缀 `c2VydmVyLXdhdGVybWFyaw` 会反复重挂、调试悬浮钮 `#data-sentinel-button` 也要去：截图前注入持久 CSS 隐藏；**禁止事后盖色块**（会切到图表）。
-- 渐变标题是 `background-clip:text`：高保真视图读渐变 stops 用 linearGradient/背景裁剪还原；但契约 HTML 禁用该 CSS，改用纯色近似。
-- 契约 HTML 硬要求：STATIC_MODE、固定 px 画布、data-name 双下划线写在元素自身、真实文本节点、无 background-clip:text/backdrop-filter/mask、本地 echarts.init。
-- 网格单位 RowHeight/ColumnWidth ÷95250≈px，FRFont size ÷8=px；数据集 SQL 字面常量可离线取真值、RAND 取中值、真查库离线取不到→「—」或转录值并标明来源。
-- 技能必须通用：不得为单份大屏写死类目/数值/卡片/配色；per-file 数据只作可选输入。
+- 渐变标题是 `background-clip:text`：高保真视图读渐变 stops 用 `linearGradient`/背景裁剪还原；但契约 HTML 禁用该 CSS，改用最亮停靠色近似。
+- 契约 HTML 硬要求：STATIC_MODE、固定 px 画布、`data-name` 双下划线写在元素自身、真实文本节点、无 `background-clip:text`/`backdrop-filter`/`mask`、本地 `echarts.init`。
+- 技能必须通用：不得为单份大屏写死类目/数值/卡片/配色；per-file 数据只作可选输入（`--dom`/`--values`/`--overrides`）。

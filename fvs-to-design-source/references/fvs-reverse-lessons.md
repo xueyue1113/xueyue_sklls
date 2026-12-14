@@ -14,9 +14,12 @@
 
 ## 2. 坐标与字体
 
-- `.ec` 的 RowHeight/ColumnWidth 单位 ÷ **95250** ≈ px（÷9525 会大 10 倍导致字被缩没）；FRFont `size` ÷ **8** = px；`style` 位 1 = 加粗；颜色为 FineColor 有符号整数 & 0xFFFFFF。
-- 报表块 fit 到组件矩形：scaleX=rect.w/gridW、scaleY=rect.h/gridH，字号用 style.size/8×scaleY。
-- 组件 rect 为画布绝对坐标；契约 HTML 用固定 stage 内绝对定位但每元素显式 left/top/width/height，避免父容器塌陷使 measure 坐标错。
+- `.ec` 的 `RowHeight`/`ColumnWidth` 精确单位为 **38100 EMU = 1px**（`RowHeight`/`ColumnWidth` 数组往往包含大量尾部空行空列，以及带无条件 `ColWidthHighlightAction`/`RowHeightHighlightAction` 的隐藏辅助列，如 `A2`；必须先剔除隐藏列与尾部空行列，再按可见已用网格缩放，否则 KPI 卡文字会被缩到 6px）。FRFont `size` ÷ **8** = 精确 CSS px（实测 112→14px、176→22px、104→13px）；`style` 位 1 = 加粗；颜色位于嵌套节点 `.//foreground` 的 FineColor 有符号整数 `& 0xFFFFFF`；`horizontal_alignment` 映射为 **`2=left`、`0=center`、`4=right`**（非 0=左/2=中）；单元格 `<Format>`（如 `#0.00%`）需应用到 `DSColumn` 数值；`<RichChar><text>` 内的 XML 换行符必须剥离；`<O t="Image">` 二进制内容禁止当文本渲染。
+- 运行态 `d-workbook-x` 既含 DOM 富文本 `<span>`（测量带前导空格的单位如 `' 万元'`/`' 个'` 时需用 `Range.getBoundingClientRect()` 裁去前导空格，否则单位会左移紧贴数字），又含 `<canvas>` `fillText`（滚动跑马灯带冻结表头 `<HR>` 会通过 `save/rect/clip/clearRect(0,0,W,H)/restore` 分区域清屏重绘，拦截 `clearRect` 时必须同步跟踪 Canvas2D 裁切栈 `clip` 边界，才能既去重影又不误清正文行）。
+- 运行态 `window.VanCharts.instances` 可直取图表真实类目与序列值，注意横向 `bar` 图中 `d.x` 是数值、`d.y` 是类目字符串；`.chart` XML 的 `AttrLabel//Format`（如 `#0.00万元`）需通过纯 JSON 逐项 `label.formatter` 保留固定小数位以兼容 `data-chart-option` 的 `JSON.parse()` 契约。
+- `d-image` 动图（WebP/GIF 多帧，Pillow `is_animated`）在 HTML 还原中必须直接使用并拷贝原始动画文件到 `assets/`，不可替换成静态首帧 PNG。
+- `d-text-title`/`d-text` 支持 `var(--fvs-theme-color-*)` 主题变量（运行态从 `dom.themeVars` 读，离线从 `styleConfig.theme_config.colors` 推导）、`letterSpacing`、渐变色对象与 `props.values` 数据集绑定。
+- 组件 rect 为画布绝对坐标；契约 HTML 用固定 stage 内绝对定位但每元素显式 left/top/width/height，避免父容器塌陷使 measure 坐标错；`measure_dom.py` 用 `Range.getBoundingClientRect()` 测量字形实框并透传 `letter-spacing` 到 SVG `<text>`。
 
 ## 3. 烘焙边界（用户硬规则）
 
@@ -48,19 +51,31 @@ preflight 硬要求，生成器必须满足：
 - 无 background-clip:text / backdrop-filter / mask。
 - 图表用**本地** echarts.min.js + echarts.init（不引 CDN）。
 
-## 7. 闭环命令链（已验证）
+## 7. 三技能双闭环命令链（已验证）
 
 ```
 fvs_to_design.py <fvs> --out <dir> --story 0 --prepare
-capture_runtime_page.cjs --url <预览URL> --out <dir>          # 可选增强
-fvs_to_contract_html.py --dir <dir> --out <dir>/loop --echarts <echarts.min.js> [--fvs <fvs>] [--dom <dir>/dom.json] [--values <json>]
-preflight_html.py --html loop/index.html --charts-dir loop     # 0 失败
+capture_runtime_page.cjs --url <预览URL> --out <dir> --model <dir>/model.json --runtime-root <工程>   # 可选增强（含 themeVars/byWidget/透明 iframe）
+fvs_to_contract_html.py --dir <dir> --out <dir>/loop --echarts <echarts.min.js> [--fvs <fvs>] [--dom <dir>/dom.json] [--values <json>] [--overrides <json>]
+preflight_html.py --html loop/index.html --charts-dir loop                                              # 0 失败
 html_to_design_svg.py --html loop/index.html --out loop/svg --width W --height H --charts-dir loop --project-root <工程>
-check-fvs-contract.cjs / parseSvg                              # 契约
-svg-to-fvs.cjs loop/svg/design-layered.svg out.fvs             # 回转换
+asset_index.py --svg loop/svg/design-layered.svg --assets loop/svg/assets -o loop/svg/asset_usage.csv   # 0 unmatched
+figma_compat.py --svg loop/svg/design-layered.svg --assets loop/svg/assets                              # 0 issues
+build_manifest.py loop/svg/design-layered.svg -o loop/svg/manifest.csv                                  # 蓝湖导出清单
+node figma-lanhu-export-marker/plugin/sim_test.cjs loop/svg/design-layered.svg loop/svg/manifest.csv    # 全实例 100% 标记
+check-fvs-contract.cjs --engine <svg2fvs.cjs>                                                           # FVS 契约 12/12
+svg-to-fvs.cjs loop/svg/design-layered.svg out.fvs                                                      # FVS 回转换
 ```
 
-实测（全景屏）：preflight 0 失败；SVG images 83 / texts 241 / groups 85 / chart-options 10/10；parseSvg images 73 / texts 241 / chartRefs 10；回转换 FVS 1 页 / images 71 / texts 147 / charts 10 / chartBlank 0 / warnings 0。
+2026-12-13 全景屏（2752×1204）端到端实测：
+- 动图还原：多帧动图 `01bde8ca8b30be94.webp`（297 KB）在运行态增强版与纯离线版 HTML 的 `assets/` 中均完整保留原动画文件
+- `preflight_html.py`：0 失败（11 类语义前缀、10 个 ECharts、49 组去重素材基名；纯离线不传 `--dom` 同样 0 失败）
+- `html_to_design_svg.py`：images 85（base64 85 / relative 0）/ texts 108 / groups 96（`other` 0）/ chart-options 10/10 精确匹配
+- `asset_index.py`：85 图层 / 0 unmatched；`figma_compat.py`：0 hazards
+- `build_manifest.py` + `sim_test.cjs`：49 类 / 73 可导出实例（`card__mini-metric ×16` 等自动归一），选/不选帧均 73/73 通过
+- `verify_diff.py`（HTML vs SVG 同字体）：全局强差异 **0.84%**，非文字区 **0.20%**，文字墨迹比 **1.01**
+- `verify_reference_match.py`（vs 登录态 FineReport 实景 `runtime.png`）：HTML 全局 SSIM **0.880**（灰度 0.900 / 边缘 0.859），SVG 全局 SSIM **0.879**（灰度 0.900 / 边缘 0.859）
+- `svg-to-fvs.cjs` 回转：pages 1 / images 73 / texts 108 / charts 10 / chartBlank 0 / warnings 0
 
 ## 8. 通用性（用户硬规则）
 

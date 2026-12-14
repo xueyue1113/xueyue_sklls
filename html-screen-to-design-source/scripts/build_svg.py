@@ -86,7 +86,7 @@ def data_uri(path):
     return 'data:image/png;base64,' + base64.b64encode(raw).decode('ascii')
 
 
-def put_image(group, path, x, y, w, h):
+def put_image(group, path, x, y, w, h, data_name=None, role=None):
     im = group.find(NSM + 'image')
     if im is None:
         im = ET.SubElement(group, NSM + 'image')
@@ -94,6 +94,10 @@ def put_image(group, path, x, y, w, h):
     im.set('x', '%.2f' % x); im.set('y', '%.2f' % y)
     im.set('width', '%.2f' % w); im.set('height', '%.2f' % h)
     im.set('preserveAspectRatio', 'none')
+    if data_name:
+        im.set('data-name', data_name)
+    if role:
+        im.set('data-role', role)
     im.set('href', uri)
     return im
 
@@ -144,7 +148,8 @@ def main():
         for g in walk_groups(root):
             if (g.get('data-name') or g.get('id')) != name:
                 continue
-            put_image(g, spec['file'], spec['x'], spec['y'], spec['w'], spec['h'])
+            put_image(g, spec['file'], spec['x'], spec['y'], spec['w'], spec['h'],
+                      data_name=name, role=spec.get('role'))
             if spec.get('drop_children'):
                 for ch in list(g):
                     if ch.tag != NSM + 'image':

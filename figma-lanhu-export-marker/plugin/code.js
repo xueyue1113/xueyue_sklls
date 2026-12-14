@@ -52,9 +52,9 @@ const PRESET = [
 ];
 
 // 自动推断时认的命名前缀（与 html-screen-to-design-source 的图层命名约定一致）
-const AUTO_PREFIXES = ['panelbg__', 'card__', 'icon__', 'image__', 'photo__', 'chartref__', 'china-map-'];
+const AUTO_PREFIXES = ['panelbg__', 'card__', 'icon__', 'image__', 'photo__', 'bg-top', 'table-bg', 'chartref__', 'china-map-'];
 
-const PAGE_BG_NAMES = /^(页面底色|背景光晕|page-?bg|__PAGE_BG__)$/i;
+const PAGE_BG_NAMES = /^(页面底色|背景光晕|page-?bg(?:__.*|-\d+)?|__PAGE_BG__)$/i;
 const LEGACY_RE = /素材板|矢量图标板|位图资产板|资产板|assets-(visual|brand|icons)|完整大屏板|00_|03_/i;
 
 let MANIFEST = {};   // name -> 'PNG' | 'SVG'

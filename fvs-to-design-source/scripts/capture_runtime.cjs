@@ -134,11 +134,12 @@ async function main() {
     });
     const captureTime = new Date().toISOString();
     await page.screenshot({ path: path.join(output, 'fvs-runtime.png'), fullPage: false, animations: 'disabled' });
+    await page.addStyleTag({ content: '[id^="c2VydmVyLXdhdGVybWFyaw"],#data-sentinel-button{display:none!important}' });
     const externalOverlays = await page.evaluate(() => {
       const overlays = [...document.querySelectorAll('body *')].filter(element =>
         !element.closest('[data-id][data-type]') && [...element.childNodes].some(node =>
           node.nodeType === 3 && node.textContent.includes('您使用了未注册的功能')));
-      for (const element of overlays) element.style.opacity = '0';
+      for (const element of overlays) element.style.setProperty('display', 'none', 'important');
       return overlays.length;
     });
     if (externalOverlays) warnings.push('FineReport licensing banner is outside FVS components; runtime screenshots may retain it because the engine can restore the overlay. Component captures isolate FVS widgets.');
@@ -200,7 +201,7 @@ async function main() {
                 width: gradientRect.width, height: gradientRect.height },
               textFillColor: textStyle.webkitTextFillColor, textShadow: textStyle.textShadow });
           }
-          if (element.dataset.type === 'd-workbook-x' && runs.length) {
+          if (element.dataset.type === 'd-workbook-x' && !runs.length) {
             for (const canvas of element.querySelectorAll('canvas')) {
               const box = canvas.getBoundingClientRect();
               const scaleX = box.width / canvas.width, scaleY = box.height / canvas.height;
