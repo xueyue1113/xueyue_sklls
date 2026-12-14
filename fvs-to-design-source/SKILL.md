@@ -67,3 +67,5 @@ Python 3 解析使用标准库，原尺寸 PNG 转换使用 Pillow。运行核�
 - 渐变标题是 `background-clip:text`：高保真视图读渐变 stops 用 `linearGradient`/背景裁剪还原；但契约 HTML 禁用该 CSS，改用最亮停靠色近似。
 - 契约 HTML 硬要求：STATIC_MODE、固定 px 画布、`data-name` 双下划线写在元素自身、真实文本节点、无 `background-clip:text`/`backdrop-filter`/`mask`、本地 `echarts.init`。
 - 技能必须通用：不得为单份大屏写死类目/数值/卡片/配色；per-file 数据只作可选输入（`--dom`/`--values`/`--overrides`）。
+- 回转 FVS 时图表必须是**原生可编辑**的；内嵌 option 要带设计配色（默认调色板会让回转偏色），坐标轴/柱宽由引擎按 option 推导，母版里的 `customText` 标签函数与多余副轴由引擎剔除。
+- 文字位置以浏览器实测字形实框为准；`fill="url(#…)"` 的渐变文字在 FVS 里不支持，由引擎自动烘焙为图片。闭环核对用 `html-screen-to-design-source/scripts/check_fidelity.cjs`。

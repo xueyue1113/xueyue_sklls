@@ -133,3 +133,25 @@ python scripts/build_layers_from_image.py --help
 ## 收尾
 
 交付实际 SVG、必要素材、预览与验证结果。分别说明文字是否可编辑、图表是否携带数据、是否经过转换引擎和目标工具验证，以及字体替换或修补痕迹。若目标是 FVS：规范 SVG 可以直接交本站 svg2fvs 服务（https://xueyue.zckj.store/tools/svg2fvs）转换，产出真实文字组件、原生图表与原生筛选控件；命名与结构需满足 references/semantic-layering.md 的白名单。只有"手上仅有一张图片、拿不到 HTML 与分层 SVG"时才走 image-to-editable-fvs。交付前可用 `node scripts/check-fvs-contract.cjs --engine <svg2fvs.cjs 路径>`（或设 FVS_ENGINE）自检命名与结构是否被引擎识别，12 项断言全过才算结构适配。
+
+## 闭环保真度核对（FVS → HTML → SVG → FVS）
+
+回转后的 FVS 必须和设计源逐像素核对，不能凭"统计条数一致"就交付。
+
+```bash
+node scripts/render_design_reference.cjs --svg design.svg --out design-ref.png --echarts <echarts.min.js>
+node scripts/measure_svg_text.cjs --svg design.svg --out design-text.json
+node scripts/check_fidelity.cjs --a design-ref.png --b <FVS运行态截图.png> [--ignore chartrects.json] [--tolerance 12] [--blur 1]
+```
+
+- `render_design_reference.cjs` 把 SVG 里的 `chartref` 占位按内嵌 option 用 echarts 画出来，作为含图表的基准图。
+- `check_fidelity.cjs` 输出还原度（容差内像素占比）与平均色差；图表区可用 `--ignore` 单独排除后另算。
+- FVS 运行态截图用 `fvs-to-design-source/scripts/capture_runtime_page.cjs`（已输出每个文字的 `ink` 字形实框）。
+- 文字垂直偏移用 `design-text.json` 与运行态 `dom.json` 的 `ink` 逐条比对定位，差值应 < 1px。
+
+### 引擎侧已固化的通用规则（svg2fvs）
+
+- 文字按浏览器实测字形实框摆放（`settings.measureText`，默认开；无浏览器时回退估算框）。
+- `fill="url(#…)"` 的渐变文字自动烘焙为图片（`settings.bakeGradientText`），因为 FVS 文字不支持渐变。
+- 图表 option 必须自带设计配色与轴参数：默认 ECharts 调色板（`#5470c6` 那套）会让回转图表整体偏色；用 `inject_chart_options.py` 注入。
+- 原生图表按 option 的数据范围推导轴范围，去掉母版自定义标签函数与多余副轴，柱宽自适应。

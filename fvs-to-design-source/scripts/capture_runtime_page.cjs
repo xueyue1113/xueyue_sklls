@@ -311,6 +311,12 @@ async function main() {
             widgetId: widgetEl ? widgetEl.dataset.id : '',
             widgetType: wType,
           };
+          try {
+            const rg = document.createRange();
+            rg.selectNodeContents(el);
+            const rr = rg.getBoundingClientRect();
+            entry.ink = { x: rr.left, y: rr.top, w: rr.width, h: rr.height };
+          } catch (e) { /* 不可测量节点 */ }
           o.texts.push(entry);
           if (widgetEl && widgetEl.dataset.id) {
             const wid = widgetEl.dataset.id;
