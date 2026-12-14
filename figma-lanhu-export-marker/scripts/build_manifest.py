@@ -75,13 +75,12 @@ def main():
         for b, n in sorted(instances.items(), key=lambda kv: -kv[1])[:10]:
             if n > 1:
                 print('  %-32s ×%d' % (b, n))
-        return 0
 
     if args.out:
         with open(args.out, 'w', encoding='utf-8', newline='\n') as f:
             f.write(text)
         print('wrote %s — %d classes / %d layers' % (args.out, len(formats), len(items)))
-    else:
+    elif not args.stats:
         sys.stdout.write(text)
     return 0
 
