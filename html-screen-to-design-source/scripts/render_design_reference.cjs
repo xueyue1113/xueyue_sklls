@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// 渲染「带图表的设计参考图」：SVG 里 chartref 占位图按内嵌 option 用 echarts 画出来，
+// 渲染「带图表的设计参考图」：SVG 里 chartref 占位按内嵌 option 用 echarts 画出来，
 // 作为闭环保真度对比的基准（FVS 原生图表与它逐像素比）。
-// 用法：node render_design_reference.cjs --svg design.svg --out design.png [--echarts echarts.min.js] [--browser EXE]
+// 设计源应先用 clean_baked_charts.cjs 清掉卡片图里烘焙的图表，否则参考图会叠两层。
+// 用法：node render_design_reference.cjs --svg design.svg --out design-ref.png [--echarts echarts.min.js] [--browser EXE]
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -14,13 +15,9 @@ function arg(name, dflt) {
 async function main() {
   const svgFile = arg('svg');
   const out = arg('out');
-  if (!svgFile || !out) {
-    console.error('Usage: node render_design_reference.cjs --svg design.svg --out design.png [--echarts echarts.min.js] [--browser EXE]');
-    process.exit(2);
-  }
   const echartsFile = arg('echarts');
-  if (!echartsFile) {
-    console.error('缺少 --echarts：指向 echarts.min.js');
+  if (!svgFile || !out || !echartsFile) {
+    console.error('Usage: node render_design_reference.cjs --svg design.svg --out design-ref.png --echarts echarts.min.js [--browser EXE]');
     process.exit(2);
   }
   const { chromium } = require('playwright');
@@ -36,10 +33,7 @@ async function main() {
     await page.setContent('<body style="margin:0">' + svgText + '</body>', { waitUntil: 'load' });
     const charts = await page.evaluate(() => Array.from(document.querySelectorAll('image[data-chart-option]')).map((el) => {
       const r = el.getBoundingClientRect();
-      return {
-        option: el.getAttribute('data-chart-option'),
-        x: r.left, y: r.top, w: r.width, h: r.height,
-      };
+      return { option: el.getAttribute('data-chart-option'), x: r.left, y: r.top, w: r.width, h: r.height };
     }));
     if (charts.length) {
       await page.addScriptTag({ content: echartsSrc });
@@ -49,8 +43,7 @@ async function main() {
           host.id = 'chart-host-' + i;
           host.style.cssText = 'position:absolute;left:' + c.x + 'px;top:' + c.y + 'px;width:' + c.w + 'px;height:' + c.h + 'px;';
           document.body.appendChild(host);
-          const option = JSON.parse(atob(c.option));
-          window.echarts.init(host).setOption(option);
+          window.echarts.init(host).setOption(JSON.parse(atob(c.option)));
         });
       }, charts);
       await page.waitForTimeout(500);
