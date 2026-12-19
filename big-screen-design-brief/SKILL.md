@@ -72,7 +72,7 @@ description: Use when a user needs a 数据大屏、驾驶舱、指挥中心或�
 
 HTML 可按项目正常入口运行。需要本地服务的资源使用本地服务，无需额外改成双击打开。
 
-**与转换链路的约定（HTML → 设计源 SVG → FVS）**：要进转换链路时，写 HTML 阶段就得把语义结构打上：`#screen-canvas` + `#stage-scaler`、`navigateTo(pageId)`、模块容器 class（`.hud-panel` / `.mod-card` / `.exec-kpi-card`）+ `h2` 标题、真 `<table>` + `.tech-table-scroll`、带 `aria-label` 的 `<select>`、`.table-export-btn` + `data-action="export-table"`、`data-nav="pageId"`。逐条清单看 **html-screen-to-design-source/SKILL.md 的《HTML 侧约定》** 一节，不在这里重复。
+**与转换链路的约定（新建 FVS 大屏原生合规）**：凡目标交付为 FVS 的新建大屏，**从第一行 HTML 就必须按 [../fvs-screen-html/SKILL.md](../fvs-screen-html/SKILL.md) 编写**，优先基于安全脚手架 [../fvs-screen-html/references/starter-single.html](../fvs-screen-html/references/starter-single.html)（单页）或 [../fvs-screen-html/references/starter-spa.html](../fvs-screen-html/references/starter-spa.html)（多页 SPA）起步，并在交付前跑 `tools/html-to-fvs.cjs <file.html> --lint-only --json` 达到 **0 Error**。本文件不再重复维护旧 HTML 选择器约定。
 
 ## 验证方法与实际限制
 

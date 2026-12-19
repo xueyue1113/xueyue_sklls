@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FVS 多页 SPA 合规骨架</title>
+  <!-- 符合 localize.cjs 拦截规则，转换时自动替换为随包 echarts.min.js -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: #06101f;
+      color: #e6f2ff;
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+    }
+    .stage-scaler { width: 1920px; transform-origin: top left; }
+    [data-fvs-canvas] {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 0%, #0d2b52 0%, #07162b 58%, #040d1a 100%);
+      padding: 18px 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    [data-fvs-module] {
+      position: relative;
+      background: #0b1f3a;
+      border: 1px solid #1e4b7a;
+      border-radius: 10px;
+      padding: 16px 20px;
+    }
+    header[data-fvs-module] {
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(90deg, #0b2447 0%, #103563 50%, #0b2447 100%);
+      padding: 0 24px;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 26px; font-weight: 700; letter-spacing: 2px; color: #f0f7ff; }
+    nav[data-fvs-module] {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 16px;
+      flex-shrink: 0;
+    }
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 18px;
+      border-radius: 6px;
+      border: 1px solid #2b6cb0;
+      background: #081c36;
+      color: #cfe4fa;
+      font-size: 14px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .nav-link.active {
+      background: #0ea5e9;
+      border-color: #38bdf8;
+      color: #031526;
+      font-weight: 700;
+    }
+    select[data-fvs-param] {
+      height: 34px;
+      min-width: 170px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: 1px solid #2b6cb0;
+      background: #07192f;
+      color: #e6f2ff;
+      font-family: inherit;
+      font-size: 14px;
+    }
+    .spa-page { display: none; flex-direction: column; gap: 16px; flex: 1; }
+    .spa-page.active { display: flex; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1120px 1fr; gap: 16px; }
+    .mod-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .mod-head h2 { font-size: 18px; font-weight: 600; color: #e6f2ff; }
+    .kpi-value {
+      font-size: 40px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #38bdf8;
+      margin: 12px 0 8px;
+    }
+    .kpi-sub { font-size: 13px; color: #8fb8e6; }
+    .btn {
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 6px;
+      border: 1px solid #2b7bc4;
+      background: #123b6d;
+      color: #e6f2ff;
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .chart-home { width: 100%; height: 480px; }
+    .chart-detail { width: 100%; height: 440px; }
+    /* 真表格：禁止半透明单元格底色 */
+    .table-scroll { max-height: 680px; overflow-y: auto; border: 1px solid #1e4b7a; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: transparent; }
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #1b426d;
+      text-align: left;
+      background: transparent;
+      color: #dcebfa;
+    }
+    thead th { background: #10325b; color: #8fd3ff; font-weight: 600; }
+    tbody tr.alt td { background: #0e2849; }
+    footer[data-fvs-module] {
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      font-size: 13px;
+      color: #7ea6d1;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-scaler" id="stage-scaler">
+    <div data-fvs-canvas id="screen-canvas" data-page="home" style="width:1920px;height:1080px">
+      <!-- 公共页头与页签栏（平级模块，严禁嵌套） -->
+      <header data-fvs-module="页头">
+        <div class="brand-title">多页 SPA 标准示例大屏</div>
+        <select data-fvs-param="spa_org_select" aria-label="机构筛选">
+          <option value="全部机构">全部机构</option>
+          <option value="总部">总部</option>
+          <option value="分公司">分公司</option>
+        </select>
+      </header>
+
+      <nav data-fvs-module="页签栏">
+        <a class="nav-link active" data-fvs-nav="home">总览首页</a>
+        <a class="nav-link" data-fvs-nav="detail">长页明细</a>
+      </nav>
+
+      <!-- 页面 1：home（1920 × 1080） -->
+      <div id="page-home" class="spa-page active" data-page-id="home">
+        <div class="grid-3">
+          <section data-fvs-module="年度收入总计">
+            <div class="mod-head"><h2>年度收入总计</h2></div>
+            <div class="kpi-value">48,920</div>
+            <div class="kpi-sub">单位：万元</div>
+          </section>
+          <section data-fvs-module="在岗人员总数">
+            <div class="mod-head"><h2>在岗人员总数</h2></div>
+            <div class="kpi-value">1,284</div>
+            <div class="kpi-sub">单位：人</div>
+          </section>
+          <section data-fvs-module="明细入口卡片">
+            <div class="mod-head"><h2>明细入口卡片</h2></div>
+            <div class="kpi-sub" style="margin:14px 0 18px">进入 1600 高长页查看堆积柱图与全量台账</div>
+            <button type="button" class="btn" data-fvs-nav="detail">进入长页明细</button>
+          </section>
+        </div>
+
+        <div class="grid-2" style="flex:1">
+          <section data-fvs-module="业务结构占比">
+            <div class="mod-head"><h2>业务结构占比</h2></div>
+            <div id="chart-home-pie" class="chart-home" data-fvs-chart></div>
+          </section>
+          <section data-fvs-module="首页要点提示">
+            <div class="mod-head"><h2>首页要点提示</h2></div>
+            <div class="kpi-sub" style="line-height:2;font-size:15px">
+              1. 首页画布高度 1080，明细页画布高度 1600。<br />
+              2. 引擎逐页生成独立 SVG 设计源与独立 .fvs 文件。<br />
+              3. 页签与按钮使用 data-fvs-nav 自动生成跨页超链接。<br />
+              4. 生产接真实 SQL 时请在命令行加 --auto-axis。
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- 页面 2：detail（1920 × 1600） -->
+      <div id="page-detail" class="spa-page" data-page-id="detail">
+        <section data-fvs-module="分类堆叠趋势">
+          <div class="mod-head">
+            <h2>分类堆叠趋势</h2>
+            <button type="button" class="btn" data-fvs-nav="home">返回总览</button>
+          </div>
+          <div id="chart-detail-stack" class="chart-detail" data-fvs-chart></div>
+        </section>
+
+        <section data-fvs-module="区域经营台账" style="flex:1">
+          <div class="mod-head">
+            <h2>区域经营台账</h2>
+            <button type="button" class="btn" data-fvs-export>导出Excel</button>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>区域</th>
+                  <th>核心业务（万元）</th>
+                  <th>创新业务（万元）</th>
+                  <th>合计（万元）</th>
+                  <th>同比</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>浙江一区</td><td>4,120</td><td>1,180</td><td>5,300</td><td>+11.2%</td></tr>
+                <tr class="alt"><td>浙江二区</td><td>3,680</td><td>940</td><td>4,620</td><td>+8.7%</td></tr>
+                <tr><td>江苏大区</td><td>5,210</td><td>1,650</td><td>6,860</td><td>+14.5%</td></tr>
+                <tr class="alt"><td>上海大区</td><td>4,890</td><td>1,720</td><td>6,610</td><td>+10.4%</td></tr>
+                <tr><td>安徽大区</td><td>2,430</td><td>610</td><td>3,040</td><td>+9.1%</td></tr>
+                <tr class="alt"><td>福建大区</td><td>2,890</td><td>780</td><td>3,670</td><td>+12.3%</td></tr>
+                <tr><td>广东大区</td><td>5,640</td><td>1,890</td><td>7,530</td><td>+15.8%</td></tr>
+                <tr class="alt"><td>湖北大区</td><td>2,310</td><td>580</td><td>2,890</td><td>+7.9%</td></tr>
+                <tr><td>四川大区</td><td>2,650</td><td>690</td><td>3,340</td><td>+10.2%</td></tr>
+                <tr class="alt"><td>京津冀区</td><td>3,980</td><td>1,080</td><td>5,060</td><td>+9.6%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <footer data-fvs-module="页脚">
+        <span>数据来源：多页 SPA 标准示例数据集</span>
+        <span>单文件双高度（home 1080 / detail 1600）</span>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var PAGE_LIST = [
+        { id: 'home', title: '总览首页', height: 1080 },
+        { id: 'detail', title: '长页明细', height: 1600 }
+      ];
+      var homePie = null;
+      var detailStack = null;
+
+      function renderHomeChart() {
+        if (!window.echarts) return;
+        var el = document.getElementById('chart-home-pie');
+        if (!el) return;
+        if (!homePie) homePie = window.echarts.init(el);
+        homePie.setOption({
+          animation: false,
+          color: ['#0ea5e9', '#38bdf8', '#fbbf24', '#34d399'],
+          legend: { show: true, bottom: 8, textStyle: { color: '#cfe4fa' } },
+          tooltip: { trigger: 'item' },
+          series: [
+            {
+              name: '业务占比',
+              type: 'pie',
+              radius: ['42%', '68%'],
+              label: { color: '#e6f2ff' },
+              data: [
+                { name: '核心零售', value: 21500 },
+                { name: '电商渠道', value: 12800 },
+                { name: '大客户', value: 8920 },
+                { name: '创新业务', value: 5700 }
+              ]
+            }
+          ]
+        });
+        homePie.resize();
+      }
+
+      function renderDetailChart() {
+        if (!window.echarts) return;
+        var el = document.getElementById('chart-detail-stack');
+        if (!el) return;
+        if (!detailStack) detailStack = window.echarts.init(el);
+        detailStack.setOption({
+          animation: false,
+          color: ['#0ea5e9', '#fbbf24'],
+          legend: { show: true, top: 0, textStyle: { color: '#cfe4fa' } },
+          grid: { left: 60, right: 32, top: 44, bottom: 36 },
+          xAxis: {
+            type: 'category',
+            data: ['Q1', 'Q2', 'Q3', 'Q4'],
+            axisLabel: { color: '#9ec5ef' },
+            axisLine: { lineStyle: { color: '#2b5b8c' } }
+          },
+          yAxis: {
+            type: 'value',
+            min: 0,
+            axisLabel: { color: '#9ec5ef' },
+            splitLine: { lineStyle: { color: '#17385e' } }
+          },
+          series: [
+            { name: '核心业务', type: 'bar', stack: 'total', barWidth: 58, data: [8200, 9100, 9800, 10700] },
+            { name: '创新业务', type: 'bar', stack: 'total', barWidth: 58, data: [2100, 2600, 3050, 3370] }
+          ]
+        });
+        detailStack.resize();
+      }
+
+      function switchFvsPage(pageId) {
+        var meta = PAGE_LIST.find(function (p) { return p.id === pageId; }) || PAGE_LIST[0];
+        var canvas = document.querySelector('[data-fvs-canvas]');
+        if (canvas) {
+          canvas.setAttribute('data-page', meta.id);
+          canvas.style.height = meta.height + 'px';
+        }
+        document.querySelectorAll('.spa-page').forEach(function (sec) {
+          if (sec.getAttribute('data-page-id') === meta.id) {
+            sec.classList.add('active');
+          } else {
+            sec.classList.remove('active');
+          }
+        });
+        document.querySelectorAll('nav .nav-link').forEach(function (link) {
+          if (link.getAttribute('data-fvs-nav') === meta.id) {
+            link.classList.add('active');
+          } else {
+            link.classList.remove('active');
+          }
+        });
+        if (meta.id === 'home') renderHomeChart();
+        if (meta.id === 'detail') renderDetailChart();
+      }
+
+      /* 标准 SPA 契约 + 旧版兼容别名 */
+      window.__FVS_PAGES__ = PAGE_LIST;
+      window.__FVS_NAV__ = switchFvsPage;
+      window.PAGES = PAGE_LIST;
+      window.navigateTo = switchFvsPage;
+
+      window.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-fvs-nav]').forEach(function (el) {
+          el.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            switchFvsPage(el.getAttribute('data-fvs-nav'));
+          });
+        });
+        switchFvsPage('home');
+      });
+    })();
+  </script>
+</body>
+</html>

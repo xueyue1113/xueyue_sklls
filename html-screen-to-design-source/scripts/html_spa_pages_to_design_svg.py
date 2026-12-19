@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
+[DEPRECATED / 已弃用]
+本脚本仅保留用于兼容历史引用，不再作为推荐转换入口。
+新项目与存量 HTML 改造请改用统一引擎：
+  node "E:\\统一AI工具\\HTML转FVS软件\\HTML转FVS应用\\tools\\html-to-fvs.cjs" <file.html> --out <outdir>
+协议规范见：skills/fvs-screen-html/SKILL.md
+
 温州一鸣二期 · HTML(JS-SPA) -> 每页一个分层 SVG 设计源（模块级独立切图版 + 表格 DOM 采集）
 
 产出（每页一个目录）：
@@ -13,7 +19,7 @@
   · 用 CSS 类切换 body 可见性逐模块截图（visibility，不触发 reflow）
   · 表格按 DOM 行/列/合并单元格/样式/边框采集，不再让引擎从文字瞎拼
 """
-import argparse, json, base64, math
+import argparse, json, base64, math, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -357,6 +363,12 @@ def convert_page(browser, html_path, pid, slug, decl_h, selectors, out_root, dsf
     print(f'  {slug}: canvas {W:.0f}x{H:.0f} | 模块 {len(modules)} | text {ntext} | tables {len(tables)} -> {out_dir}/design.svg')
 
 def main():
+    print(
+        '[DEPRECATED] html_spa_pages_to_design_svg.py 已弃用（仅保留兼容历史引用）。'
+        '请改用统一引擎：node "E:\\统一AI工具\\HTML转FVS软件\\HTML转FVS应用\\tools\\html-to-fvs.cjs" <file.html> --out <outdir> '
+        '（规范见 fvs-screen-html/SKILL.md）。',
+        file=sys.stderr,
+    )
     ap = argparse.ArgumentParser()
     ap.add_argument('--html', required=True)
     ap.add_argument('--out', required=True)

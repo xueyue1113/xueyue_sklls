@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FVS 单页合规安全脚手架</title>
+  <!-- 符合 localize.cjs 拦截规则，转换时自动替换为随包 echarts.min.js -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #06101f;
+      color: #e6f2ff;
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .stage-scaler {
+      width: 1920px;
+      height: 1080px;
+      transform-origin: top left;
+    }
+    [data-fvs-canvas] {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 0%, #0d2b52 0%, #07162b 58%, #040d1a 100%);
+      padding: 20px 28px 18px;
+      display: grid;
+      grid-template-rows: 74px 136px 408px 346px 42px;
+      gap: 14px;
+    }
+    .page-bg-grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+      background-size: 48px 48px;
+      z-index: 0;
+    }
+    [data-fvs-module] {
+      position: relative;
+      z-index: 1;
+      background: #0b1f3a;
+      border: 1px solid #1e4b7a;
+      border-radius: 10px;
+      padding: 16px 20px;
+    }
+    header[data-fvs-module] {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(90deg, #0b2447 0%, #103563 50%, #0b2447 100%);
+      padding: 0 24px;
+    }
+    .brand-title { font-size: 28px; font-weight: 700; letter-spacing: 2px; color: #f0f7ff; }
+    .header-filters { display: flex; gap: 12px; align-items: center; }
+    select[data-fvs-param] {
+      height: 36px;
+      min-width: 170px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: 1px solid #2b6cb0;
+      background: #07192f;
+      color: #e6f2ff;
+      font-family: inherit;
+      font-size: 14px;
+    }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      z-index: 1;
+    }
+    .kpi-card h2 { font-size: 15px; font-weight: 600; color: #8fb8e6; margin-bottom: 12px; }
+    .kpi-value {
+      font-size: 42px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #38bdf8;
+      line-height: 1.1;
+    }
+    .kpi-unit { font-size: 16px; font-weight: 400; color: #9ec5ef; margin-left: 8px; }
+    .kpi-sub { font-size: 13px; color: #7fa7d4; margin-top: 10px; }
+    .mid-row {
+      display: grid;
+      grid-template-columns: 1260px 1fr;
+      gap: 16px;
+      z-index: 1;
+    }
+    .bottom-row {
+      display: grid;
+      grid-template-columns: 1260px 1fr;
+      gap: 16px;
+      z-index: 1;
+    }
+    .mod-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .mod-head h2 { font-size: 18px; font-weight: 600; color: #e6f2ff; }
+    .btn {
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 6px;
+      border: 1px solid #2b7bc4;
+      background: #123b6d;
+      color: #e6f2ff;
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn.active { background: #0ea5e9; border-color: #38bdf8; color: #031526; font-weight: 600; }
+    .chart-box { width: 100%; height: 326px; }
+    /* 动效录帧示例 */
+    .anim-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 326px;
+      gap: 16px;
+    }
+    .pulse-wrap {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pulse-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 3px solid #38bdf8;
+      animation: fvsPulse 2s ease-out infinite;
+    }
+    .pulse-ring.delay { animation-delay: 1s; }
+    .pulse-core {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #7dd3fc 0%, #0284c7 100%);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.7);
+    }
+    @keyframes fvsPulse {
+      0% { transform: scale(0.45); opacity: 0.95; }
+      100% { transform: scale(1.05); opacity: 0.05; }
+    }
+    /* 真表格：严禁半透明单元格背景，仅用实色或 transparent */
+    .table-scroll {
+      max-height: 266px;
+      overflow-y: auto;
+      border: 1px solid #1e4b7a;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      background: transparent;
+    }
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid #1b426d;
+      text-align: left;
+      background: transparent;
+      color: #dcebfa;
+    }
+    thead th {
+      background: #10325b;
+      color: #8fd3ff;
+      font-weight: 600;
+    }
+    tbody tr.alt td { background: #0e2849; }
+    .tab-bar, .chip-group { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .tab-panel {
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid #1e4b7a;
+      background: #08192e;
+      font-size: 14px;
+      line-height: 1.7;
+      color: #cfe4fa;
+      margin-bottom: 14px;
+      min-height: 92px;
+    }
+    .interact-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    footer[data-fvs-module] {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      font-size: 13px;
+      color: #7ea6d1;
+    }
+    /* 显隐弹窗示例（与其它模块保持平级，禁止嵌套） */
+    #detail-drawer {
+      position: absolute;
+      right: 36px;
+      bottom: 72px;
+      width: 380px;
+      z-index: 20;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      display: none;
+    }
+    /* 调试工具条：校验与采集自动忽略 */
+    .debug-toolbar {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 999;
+      background: #08192e;
+      border: 1px solid #2b6cb0;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: #9ec5ef;
+    }
+  </style>
+</head>
+<body>
+  <div class="debug-toolbar" data-fvs-ignore>预览辅助条（转换自动忽略）</div>
+
+  <div class="stage-scaler" id="stage-scaler">
+    <div data-fvs-canvas style="width:1920px;height:1080px">
+      <div class="page-bg-grid"></div>
+
+      <!-- 页头：header 默认整块烘图，内部筛选控件仍按原生控件提取并隐藏防重影 -->
+      <header data-fvs-module="页头">
+        <div class="brand-title">经营驾驶舱标准示例大屏</div>
+        <div class="header-filters">
+          <select data-fvs-param="hud_org_select" aria-label="机构筛选">
+            <option value="全部机构">全部机构</option>
+            <option value="华东大区">华东大区</option>
+            <option value="华南大区">华南大区</option>
+          </select>
+          <select data-fvs-param="hud_month_select" aria-label="统计月份">
+            <option value="2026-12">2026-12</option>
+            <option value="2026-11">2026-11</option>
+            <option value="2026-10">2026-10</option>
+          </select>
+        </div>
+      </header>
+
+      <!-- 第一排：平级 KPI 模块（严禁嵌套 data-fvs-module） -->
+      <div class="kpi-row">
+        <section class="kpi-card" data-fvs-module="累计营业收入">
+          <h2>累计营业收入</h2>
+          <div class="kpi-value">12,480<span class="kpi-unit">万元</span></div>
+          <div class="kpi-sub">同比增长 12.6%</div>
+        </section>
+        <section class="kpi-card" data-fvs-module="活跃门店总数">
+          <h2>活跃门店总数</h2>
+          <div class="kpi-value">386<span class="kpi-unit">家</span></div>
+          <div class="kpi-sub">覆盖 18 个核心城市</div>
+        </section>
+        <section class="kpi-card" data-fvs-module="综合达成率">
+          <h2>综合达成率</h2>
+          <div class="kpi-value">96.4<span class="kpi-unit">%</span></div>
+          <div class="kpi-sub">目标基准 95.0%</div>
+        </section>
+      </div>
+
+      <!-- 第二排：原生 ECharts 柱线组合图 + data-fvs-anim 录帧动效 -->
+      <div class="mid-row">
+        <section data-fvs-module="月度经营趋势">
+          <div class="mod-head">
+            <h2>月度经营趋势</h2>
+          </div>
+          <div id="chart-trend" class="chart-box" data-fvs-chart></div>
+        </section>
+        <section data-fvs-module="运行态势动效">
+          <div class="mod-head">
+            <h2>运行态势动效</h2>
+          </div>
+          <div class="anim-stage">
+            <div class="pulse-wrap" data-fvs-anim="2s,12fps">
+              <div class="pulse-ring"></div>
+              <div class="pulse-ring delay"></div>
+              <div class="pulse-core"></div>
+            </div>
+            <div class="kpi-sub">纯 CSS 动效自动连拍合成透明动态 WebP</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 第三排：真表格 + 导出按钮 + 页内 Tab / Chips / Toggle 交互示例 -->
+      <div class="bottom-row">
+        <section data-fvs-module="重点部门明细">
+          <div class="mod-head">
+            <h2>重点部门明细</h2>
+            <button type="button" class="btn" data-fvs-export>导出Excel</button>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>部门名称</th>
+                  <th>负责人</th>
+                  <th>目标额（万元）</th>
+                  <th>完成额（万元）</th>
+                  <th>达成率</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>零售运营部</td><td>张明</td><td>3,200</td><td>3,150</td><td>98.4%</td>
+                </tr>
+                <tr class="alt">
+                  <td>渠道拓展部</td><td>李华</td><td>2,800</td><td>2,640</td><td>94.3%</td>
+                </tr>
+                <tr>
+                  <td>电商事业部</td><td>王芳</td><td>4,000</td><td>3,920</td><td>98.0%</td>
+                </tr>
+                <tr class="alt">
+                  <td>大客户中心</td><td>赵敏</td><td>2,900</td><td>2,770</td><td>95.5%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section data-fvs-module="交互组件示例">
+          <div class="mod-head">
+            <h2>交互组件示例</h2>
+          </div>
+          <div class="tab-bar" data-fvs-tabs>
+            <button type="button" class="btn active" data-tab-target="#tab-overview">概览说明</button>
+            <button type="button" class="btn" data-tab-target="#tab-detail">口径说明</button>
+          </div>
+          <div id="tab-overview" class="tab-panel">
+            本模板演示单页合规大屏的最小标准结构，可直接通过 --lint-only 门禁校验。
+          </div>
+          <div id="tab-detail" class="tab-panel" style="display:none">
+            所有金额均为不含税示意数据；真实 SQL 交付时请给转换命令加上 --auto-axis。
+          </div>
+          <div class="chip-group" data-fvs-chips="status_filter">
+            <button type="button" class="btn active" data-value="全部">全部</button>
+            <button type="button" class="btn" data-value="达标">达标</button>
+            <button type="button" class="btn" data-value="预警">预警</button>
+          </div>
+          <div class="interact-row">
+            <span class="kpi-sub">跨页跳转示例见 starter-spa.html</span>
+            <button type="button" class="btn" data-fvs-toggle="detail-drawer">切换说明弹窗</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- 显隐弹窗（平级模块，不嵌套） -->
+      <aside id="detail-drawer" data-fvs-module="口径说明弹窗">
+        <div class="mod-head">
+          <h2>口径说明弹窗</h2>
+          <button type="button" class="btn" data-fvs-toggle="detail-drawer">关闭</button>
+        </div>
+        <div class="kpi-sub">此模块由 data-fvs-toggle 控制显示与隐藏。</div>
+      </aside>
+
+      <!-- 页脚：footer 默认整块烘图 -->
+      <footer data-fvs-module="页脚">
+        <span>数据来源：示意数据集（v1.0 标准模板）</span>
+        <span>统计周期：2026 年 12 月</span>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function initChart() {
+        if (!window.echarts) return;
+        var el = document.getElementById('chart-trend');
+        if (!el) return;
+        var chart = window.echarts.init(el);
+        chart.setOption({
+          animation: false,
+          color: ['#0ea5e9', '#fbbf24'],
+          tooltip: { trigger: 'axis' },
+          legend: { show: true, top: 0, textStyle: { color: '#cfe4fa' } },
+          grid: { left: 52, right: 52, top: 40, bottom: 32 },
+          xAxis: {
+            type: 'category',
+            data: ['7月', '8月', '9月', '10月', '11月', '12月'],
+            axisLabel: { color: '#9ec5ef' },
+            axisLine: { lineStyle: { color: '#2b5b8c' } }
+          },
+          yAxis: [
+            {
+              type: 'value',
+              name: '万元',
+              min: 0,
+              nameTextStyle: { color: '#9ec5ef' },
+              axisLabel: { color: '#9ec5ef' },
+              splitLine: { lineStyle: { color: '#17385e' } }
+            },
+            {
+              type: 'value',
+              name: '%',
+              min: 0,
+              max: 120,
+              nameTextStyle: { color: '#9ec5ef' },
+              axisLabel: { color: '#9ec5ef' },
+              splitLine: { show: false }
+            }
+          ],
+          series: [
+            { name: '营收', type: 'bar', barWidth: 34, data: [1820, 1960, 2050, 2140, 2230, 2280] },
+            { name: '达成率', type: 'line', yAxisIndex: 1, smooth: false, data: [91, 93, 95, 96, 97, 98] }
+          ]
+        });
+      }
+
+      function bindTabs() {
+        var bar = document.querySelector('[data-fvs-tabs]');
+        if (!bar) return;
+        var btns = bar.querySelectorAll('[data-tab-target]');
+        btns.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            btns.forEach(function (b) {
+              b.classList.remove('active');
+              var target = document.querySelector(b.getAttribute('data-tab-target'));
+              if (target) target.style.display = 'none';
+            });
+            btn.classList.add('active');
+            var activeTarget = document.querySelector(btn.getAttribute('data-tab-target'));
+            if (activeTarget) activeTarget.style.display = 'block';
+          });
+        });
+      }
+
+      function bindChips() {
+        var group = document.querySelector('[data-fvs-chips]');
+        if (!group) return;
+        var chips = group.querySelectorAll('button');
+        chips.forEach(function (chip) {
+          chip.addEventListener('click', function () {
+            chips.forEach(function (c) { c.classList.remove('active'); });
+            chip.classList.add('active');
+          });
+        });
+      }
+
+      function bindToggles() {
+        var triggers = document.querySelectorAll('[data-fvs-toggle]');
+        triggers.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var id = btn.getAttribute('data-fvs-toggle');
+            var el = id ? document.getElementById(id) : null;
+            if (!el) return;
+            el.style.display = el.style.display === 'block' ? 'none' : 'block';
+          });
+        });
+      }
+
+      window.addEventListener('DOMContentLoaded', function () {
+        initChart();
+        bindTabs();
+        bindChips();
+        bindToggles();
+      });
+    })();
+  </script>
+</body>
+</html>

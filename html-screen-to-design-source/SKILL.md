@@ -195,54 +195,9 @@ duchamp.getWidgetByName('表格 · t0').exportReportToExcel('simple');
 **性能**：只采可视行；模块图 2x；热区用 1×1 透明 PNG 薄控件；不要把整屏/整表重复烤进多张图。
 
 
-## HTML 侧约定（做 HTML 时照着写，转换才稳；HTML / SVG / FVS 三环共用）
+## 面向 FVS 转换链路的 HTML 规范与一键转换
 
-同一串链路的三环：**写 HTML → `html_spa_pages_to_design_svg.py` / `html_to_design_svg.py` 出设计源 → `svg2fvs.cjs` 出 FVS**。转换器不读设计意图，只读下面这些结构、class 和属性。做 HTML 的人按这份约定打名字、放结构，后两环就不用猜。
-
-**画布与页面切换**
-
-- 画布唯一入口 `#screen-canvas`：所有测量、切图、表格采集都从它取 `getBoundingClientRect()`。外面再套一层 `#stage-scaler`，转换器会把它的 `transform` 置 `none` 关掉自动缩放（**缺这个 id 会直接报错**）；`.stage-toolbar` 这类调试工具条会被自动隐藏。
-- 页间切换用全局函数 `navigateTo(pageId)`（或 `switchPage`），页面清单放全局 `PAGES = [{id, title, height, …}]`。转换器靠 `navigateTo(id)` 逐页翻页采集；`PAGES` 里有 `id:"home"` 时还能自动认出「返回目录 / 返回首页」按钮。
-- 每页高度各自独立（`PAGES[i].height` 多高都行，1080 / 2208 / 1487 实测混排没问题）→ 转换后是**一页一个 `.fvs`**（多文件 FVS），不要硬塞进同一个画布。
-
-**模块**
-
-- 每个模块一个容器 class，只用这几个：`.hud-panel`、`.mod-card`、`.exec-kpi-card`，外加整块切图的 `header` 和 `#hud-footer`。转换器按这些选择器逐模块截图成独立图片（`image__mNN`）。
-- 模块容器**不要同 class 嵌套**（内层也会被当成一个模块，多切一张、位置重叠）。
-- 模块标题用 `h2`，≤16 字、可读中文。转换链路靠它拿模块名（示例页 `panel.querySelector("h2, h3")`），用它给导出按钮、表格、热区配对命名；`panel-header__*` 分组名同样来自这一行标题。
-- `<header>` / `#hud-footer` 是 `chrome` 模块，**整块切图**：里面的文字不再生成 `<text>`，转出来是一张图片，别指望它可编辑。
-
-**表格**
-
-- 必须是真 `<table>`（`thead` / `tbody` / `tr` / `th` / `td`，合并用 `colspan` / `rowspan`）。转换器只认 `<table>`，`div` 拼的假表格识别不到，只能整块烘焙进模块图，FVS 里就是死图。
-- 滚动容器用 `.tech-table-scroll`（`max-height` + `overflow`）。转换器按 overflow 裁剪框过滤，**只采可视区里看得见的行**；被滚走的行不会进 FVS。
-- 表格放在所属模块容器内，一个模块一张表最稳（两张同模块会让「导出热区找最近表格」有歧义）。
-- 单元格别用半透明背景（FVS 单元格不认 `rgba(...,0.x)`），斑马纹交给模块图烘。
-
-**筛选**
-
-- `<select id="hud-org-select" aria-label="机构树筛选"><option value="全部">全部</option>…</select>`。`option` 文字会被采成 FVS 自定义字典选项，**选项要静态写死在 HTML 里**（JS 后填的，采集时是空的）。
-- 参数名取 `data-param` > `name` > `id`，再清洗成合法标识符（非字母数字下划线一律变 `_`）；控件显示名取 `aria-label` / `placeholder` / `title` / `label[for]` / `id`。所以 `id` 和 `aria-label` 都要写成人能读懂的，别用 `s1`。
-- 月份 / 日期 / 区间也用 `<select>` 或 `<input type="date">` / `type="month"`，同样标 `aria-label`。值形如 `2026-01-01` 会认成日期控件，`01-01 ~ 01-31` 会认成日期区间控件。
-
-**导出**
-
-- 模块标题栏里放 `<button class="table-export-btn" data-action="export-table">导出Excel</button>`。
-- 转换器行为：`.table-export-btn` / `.table-export-bar` 里的文字**不生成 `<text>`**（按钮随模块图烘焙），另按按钮矩形叠 1×1 透明图片热区，点击执行 `exportReportToExcel('simple')`，导出**离它最近的表格控件**。
-- 按钮文案必须含「导出Excel」/「导出 Excel」（热区按这个名字匹配）；按钮位置尽量贴近它要导的那张表。
-
-**跳转**
-
-- 可点的卡片 / 按钮加 `data-nav="目标pageId"`（或 `onclick="navigateTo('pageId')"`）→ 转换后是跨 FVS 的超链接（`webPagePopover` + `_self`）。
-- 只写 `data-action="query"` / `"reset"`、`data-disabled-name` 的会进「未迁移清单」，不生成任何交互。
-
-**图表**
-
-- 要**可编辑图表**就用 ECharts：容器写 `data-name="chartref__xxx"` 或 `id`，页面上存在 `window.echarts` 才能被 `export_chart_options.py` 采到真实 option。
-- Chart.js 的 `<canvas>` 只会被烘焙成图片（进模块图或底图），FVS 里改不了数据。
-- CDN 脚本要能被本地化：转换时按 URL 片段用 `vendor/` 本地副本拦截（tailwind / chart.js / lucide 已实测）；页面里最好同时留本地兜底路径。
-
-**一句话**：写 HTML 时就把「模块 class、h2 标题、真 table、带 `aria-label` 的 select、导出按钮、`data-nav`」这些语义结构打上去。只用无语义 `div` 堆文案，转换器就只能靠猜——猜出来的表格会拼错、图表会变死图、交互会全进未迁移清单。
+面向 FVS 的 HTML 编写规范、语义标注契约（`data-fvs-*`）、安全脚手架模板与存量 HTML 改造 SOP，**统一以 [../fvs-screen-html/SKILL.md](../fvs-screen-html/SKILL.md) 为唯一真相源**，不再在本文件重复维护。一键双交付转换（同步产出 `design.svg` + `assets/` + `tables.json` + `interactions.json` + `animated-assets.json` 与 `.fvs`）已统一收口至 `HTML转FVS应用/tools/html-to-fvs.cjs`（支持 `--lint-only --json` 门禁与 `--auto-axis`）；本 Skill 专注通用的 **HTML → Figma/蓝湖 分层 SVG 设计源**与闭环保真度校验。
 
 ## 组件命名 / 分组 / 素材压缩 / 设计器报错（2026-12-19 实测补充）
 
