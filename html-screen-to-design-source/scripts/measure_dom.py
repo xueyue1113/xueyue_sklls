@@ -114,6 +114,7 @@ JS = r"""
       x: +r.x.toFixed(2), y: +r.y.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2),
       fromRange,
       fontSize: cs.fontSize, fontWeight: cs.fontWeight, fontFamily: cs.fontFamily, color: cs.color,
+      bgGradient: ((cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text') && /linear-gradient\(/i.test(cs.backgroundImage || '')) ? cs.backgroundImage : '',
       textAlign: fromRange ? 'start' : cs.textAlign, letterSpacing: cs.letterSpacing, lineHeight: cs.lineHeight,
       textShadow: cs.textShadow, opacity: cs.opacity, transform: cs.transform});
   });

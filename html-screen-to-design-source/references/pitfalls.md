@@ -141,3 +141,37 @@ SVG before handing it over.
 **Fix** — baseline = the same page rendered with the same substituted font; report
 `overall strong diff`, `non-text strong diff`, and per-text-run placement offsets. Fix
 what the numbers point at, re-measure, and only then ask a human to look.
+
+---
+
+## 10. 窄卡片（`< 200px`）`hide_children` 误隐藏装饰性 `<svg>` 边框
+
+**Symptom** — HTML 中有完整的青色斜切角边框，导出 SVG 后小指标卡变成无边框。
+
+**Cause** — `html_to_design_svg.py` 对 `width < 200` 的 `card-background` 自动启用 `hide_children: true`，`slice_cards.py` 会将卡内所有子元素设为 `visibility: hidden`，连带隐藏了 JS 注入的 `<svg class="vector-frame">` 边框。
+
+**Fix** — `slice_cards.py` 在 `hideChildren` 分支中保留 `svg.vector-frame` 与 `[aria-hidden="true"]` 装饰子树，或用 CSS `::after` 伪元素绘制边框。
+
+---
+
+## 11. 渐隐发光线的黑尾与 `-webkit-mask` 拦截
+
+**Symptom** — 使用 `linear-gradient(..., transparent)` + `box-shadow` 制作向右渐隐的发光分隔线时，右端出现暗灰色/黑色尾迹；改用 `-webkit-mask` 又被 `preflight_html.py` 拦截。
+
+**Fix** — 使用同色系零透明尾色 `rgba(r, g, b, 0)` + `filter: drop-shadow(...)` 替代 `transparent` + `box-shadow` 或 `-webkit-mask`，兼顾干净渐隐与导出兼容。
+
+---
+
+## 12. 渐变文字与多帧动图的 HTML → SVG → FVS 衔接
+
+**Symptom** — `background-clip:text` 在 HTML 中正常，但导出 SVG 易丢失或被 Figma 报错；多帧 `.webp` / `.gif` 在导出后变成静态图。
+
+**Fix** — `measure_dom.py` + `html_to_design_svg.py` 会自动提取 `background-clip:text` 渐变写入 SVG `<defs><linearGradient>`，供 `svg2fvs.cjs` 自动烘焙为透明 PNG（Figma 导入后若丢失需手动重设）。多帧 `.webp` / `.gif` 在 `html_to_design_svg.py` + `build_svg.py` + `svg2fvs.cjs` 全链路下会自动保留原始多帧字节并在 FVS `info.json` 标记 `animated: true`（传入 `--fvs-out` 时 `figma_compat.py --target fvs` 会将其记为提示而非阻断报错）。
+
+---
+
+## 13. FVS 原生图表转换漏传 `--charts-dir` 与表格/分组层级问题
+
+**Symptom** — ① `svg2fvs` 输出 `charts=0`；② 排名表等未自动合成为 `d-workbook-x`；③ 分组名出现纯数字或前景文字被卡片底框遮挡。
+
+**Fix** — 调用 `html_to_design_svg.py` 转 FVS 时务必传入 `--charts-dir` 以注入 `data-chart-option`；`svg2fvs.cjs` 已自动将多行多列子卡片（如排名表）合并为原生 `d-workbook-x`，并在 `fvs.cjs` `groupStory` 中按「本层背景 → 子分组 → 本层前景」输出且在 `validateFVS` 中做前后景遮挡与槽型仪表盘白底静态断言。

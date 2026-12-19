@@ -41,8 +41,10 @@ svg.icon, svg.feature-icon, svg.gauge { display: none !important; }
 
 PREP = r"""
 (arg) => {
-  const [sel, idx, pad, hideChildren, expect, isChart] = arg;
+  const [sel, idx, pad, hideChildren, expect, isChart, role] = arg;
   document.querySelectorAll('.__hideme').forEach(n => n.classList.remove('__hideme'));
+  // Reset visibility from previous job's isolation before isolating this job.
+  document.querySelectorAll('*').forEach(n => { n.style.visibility = ''; n.removeAttribute('data-min-clear'); });
   // Charts are their own layer. Baking a canvas into a card slice makes it double with
   // the native chart (or with the chartref placeholder), so hide it — except when this
   // job *is* the chart placeholder.
@@ -68,8 +70,21 @@ PREP = r"""
     el = vis[idx] || all[idx];
   }
   if (!el) return null;
+  // Minimal granularity: keep only the target element (and ancestors), hide every other
+  // layer so text/icons/photos/charts/sibling widgets are never baked into this asset.
+  for (const n of document.querySelectorAll('*')) {
+    if (n === el || el.contains(n) || n.contains(el)) continue;
+    n.style.visibility = 'hidden';
+  }
+  // Clear ancestor backgrounds so non-background assets stay transparent (minimal slices).
+  if (role !== 'page-background') {
+    for (let n = el.parentElement; n; n = n.parentElement) n.setAttribute('data-min-clear', '1');
+  }
   if (hideChildren) {
-    el.querySelectorAll('*').forEach(n => { n.style.visibility = 'hidden'; });
+    el.querySelectorAll('*').forEach(n => {
+      if (n.closest('svg.vector-frame, [aria-hidden="true"]')) return;
+      n.style.visibility = 'hidden';
+    });
   } else if (!isChart) {
     el.querySelectorAll('canvas').forEach(n => { n.style.visibility = 'hidden'; });
   }
@@ -112,6 +127,7 @@ def main():
         if args.ready:
             page.evaluate(args.ready)
         page.add_style_tag(content=STRIP_CSS)
+        page.add_style_tag(content='[data-min-clear]{background:transparent!important;background-image:none!important;box-shadow:none!important} [data-min-clear]::before,[data-min-clear]::after{display:none!important}')
         page.wait_for_timeout(300)
 
         boxes = {}
@@ -121,7 +137,8 @@ def main():
                 expect = {'x': job['x'], 'y': job['y'], 'w': job['w'], 'h': job['h']}
             is_chart = bool(re.search('chartref', job.get('data_name', '') + job.get('name', ''), re.I))
             box = page.evaluate(PREP, [job['selector'], job.get('index', 0),
-                                       args.pad, bool(job.get('hide_children')), expect, is_chart])
+                                       args.pad, bool(job.get('hide_children')), expect, is_chart,
+                                       job.get('role', '')])
             if not box:
                 print('MISS', job['name'], job['selector'], job.get('index', 0))
                 continue

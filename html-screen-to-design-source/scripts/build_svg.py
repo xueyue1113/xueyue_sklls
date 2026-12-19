@@ -74,7 +74,11 @@ def add_glow(defs, fid, blur, colour, opacity):
 def data_uri(path):
     from io import BytesIO
     from PIL import Image
-    raw = Path(path).read_bytes()
+    p = Path(path)
+    ext = p.suffix.lower()
+    raw = p.read_bytes()
+    if ext in ('.webp', '.gif'):
+        return f'data:image/{ext[1:]};base64,' + base64.b64encode(raw).decode('ascii')
     try:
         im = Image.open(BytesIO(raw))
         if im.mode != 'RGBA':

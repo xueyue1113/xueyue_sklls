@@ -56,12 +56,29 @@ else:
 
 # 5) 禁用 CSS（检查去注释后的内容）
 banned = []
-for pat, label in [(r'background-clip\s*:\s*text', 'background-clip:text'),
-                   (r'backdrop-filter', 'backdrop-filter'),
+for pat, label in [(r'backdrop-filter', 'backdrop-filter'),
                    (r'(?<![\w-])mask\s*:', 'mask'),
                    (r'-webkit-mask', '-webkit-mask')]:
     if re.search(pat, html_check, re.I): banned.append(label)
 check(not banned, '无禁用 CSS', '发现: ' + ', '.join(banned) if banned else '')
+if re.search(r'background-clip\s*:\s*text', html_check, re.I):
+    results.append((None, '渐变文字提示', '检测到 background-clip:text，导出 SVG 时将转为原生 <linearGradient>（svg2fvs 可自动烘焙，Figma 导入后若丢失需重设渐变）'))
+
+# 5b) 多帧动图检测
+anim_assets = []
+try:
+    from PIL import Image as _PIL_Image
+    for src_ref in sorted(set(re.findall(r'src=["\']([^"\']+\.(?:webp|gif))["\']', html_check, re.I))):
+        p_img = (html_path.parent / src_ref).resolve()
+        if p_img.is_file():
+            with _PIL_Image.open(p_img) as im:
+                nf = getattr(im, 'n_frames', 1)
+                if nf > 1:
+                    anim_assets.append(f'{src_ref}({nf}帧)')
+except Exception:
+    pass
+if anim_assets:
+    results.append((None, '动图静态化提示', '导出 SVG/FVS 时以下动图将截为静态 PNG: ' + ', '.join(anim_assets)))
 
 # 6) 固定画布
 fixed = bool(re.search(r'(width\s*:\s*\d{3,4}px[\s\S]{0,80}height\s*:\s*\d{3,4}px)|(#canvas|#stage)[^{]*\{[^}]*\d{3,4}px', html_check))

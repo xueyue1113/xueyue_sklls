@@ -33,12 +33,14 @@ WRAPPER_HINT = ('module', 'section', 'group', 'wrapper', 'container', '模块', 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--svg', required=True)
+    ap.add_argument('--target', choices=['figma', 'fvs'], default='figma')
     ap.add_argument('--assets', default=None, help='folder holding the sliced PNGs')
     args = ap.parse_args()
 
     raw = Path(args.svg).read_text(encoding='utf-8')
     root = ET.fromstring(raw)
     problems = []
+    notes = []
 
     # 1) masks
     masks = sum(1 for e in root.iter() if e.get('mask'))
@@ -47,10 +49,10 @@ def main():
         problems.append('mask: %d elements, %d refs — bake the masked result into a PNG'
                         % (masks, mask_refs))
 
-    # 2) gradient text
+    # 2) gradient text (supported by svg2fvs bakeGradientTexts; warn for Figma)
     grad_text = [t for t in root.iter(NS + 'text') if (t.get('fill') or '').startswith('url(')]
     if grad_text:
-        problems.append('gradient text: %d runs — replace with a solid fill' % len(grad_text))
+        notes.append('gradient text: %d runs — svg2fvs auto-bakes to PNG; Figma import may need manual gradient' % len(grad_text))
 
     # 3) <use>
     uses = sum(1 for _ in root.iter(NS + 'use'))
@@ -64,14 +66,17 @@ def main():
                         '(file size ~2x)' % dup)
 
     # 5) image formats / alpha
-    bad_mode, bad_mime, white_matte = 0, 0, []
+    bad_mode, bad_mime, anim_media, white_matte = 0, 0, 0, []
     for im in root.iter(NS + 'image'):
         href = im.get('href') or ''
         if not href.startswith('data:'):
             continue
         mime = href[5:href.index(';')]
         if mime != 'image/png':
-            bad_mime += 1
+            if args.target == 'fvs' and mime in ('image/webp', 'image/gif'):
+                anim_media += 1
+            else:
+                bad_mime += 1
             continue
         try:
             img = Image.open(io.BytesIO(base64.b64decode(href.split(',', 1)[1])))
@@ -88,6 +93,8 @@ def main():
             white = opaque & (ring[:, :3].min(axis=1) > 235)
             if opaque.mean() > 0.95 and white.mean() > 0.6:
                 white_matte.append(im.get('data-name') or im.get('id') or '?')
+    if anim_media:
+        notes.append('animated webp/gif: %d — preserved for FVS' % anim_media)
     if bad_mime:
         problems.append('non-PNG images: %d — export everything as PNG' % bad_mime)
     if bad_mode:
@@ -122,6 +129,9 @@ def main():
             href = im.get('href') or ''
             if not href.startswith('data:'):
                 continue
+            mime = href[5:href.index(';')]
+            if args.target == 'fvs' and mime in ('image/webp', 'image/gif'):
+                continue
             size = len(base64.b64decode(href.split(',', 1)[1]))
             if size not in idx:
                 unmatched += 1
@@ -134,8 +144,12 @@ def main():
         sum(1 for _ in root.iter(NS + 'image')),
         sum(1 for _ in root.iter(NS + 'text')),
         sum(1 for _ in root.iter(NS + 'g'))))
+    if notes:
+        print('\nNotes (%d):' % len(notes))
+        for n in notes:
+            print('  - ' + n)
     if not problems:
-        print('\nOK — no design-tool import hazards found.')
+        print('\nOK — no blocking design-tool import hazards found.')
         return 0
     print('\n%d issue(s) to fix:' % len(problems))
     for p in problems:

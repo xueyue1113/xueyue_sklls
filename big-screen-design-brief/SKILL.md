@@ -72,6 +72,8 @@ description: Use when a user needs a 数据大屏、驾驶舱、指挥中心或�
 
 HTML 可按项目正常入口运行。需要本地服务的资源使用本地服务，无需额外改成双击打开。
 
+**与转换链路的约定（HTML → 设计源 SVG → FVS）**：要进转换链路时，写 HTML 阶段就得把语义结构打上：`#screen-canvas` + `#stage-scaler`、`navigateTo(pageId)`、模块容器 class（`.hud-panel` / `.mod-card` / `.exec-kpi-card`）+ `h2` 标题、真 `<table>` + `.tech-table-scroll`、带 `aria-label` 的 `<select>`、`.table-export-btn` + `data-action="export-table"`、`data-nav="pageId"`。逐条清单看 **html-screen-to-design-source/SKILL.md 的《HTML 侧约定》** 一节，不在这里重复。
+
 ## 验证方法与实际限制
 
 参考图还原必须用客观校验，不许靠「看起来像」交付。2026-11-23 踩过：主观 10 项打分通过，实测 SSIM 只有 0.41。以下三项是硬门槛，不是可选的辅助手段。

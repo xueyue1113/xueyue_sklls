@@ -220,6 +220,7 @@ def discover_nodes(html, width, height, browser):
         return {order, idx, sel, tag: el.tagName, id: el.id || '', cls: String(el.className || ''),
                 data_name: el.getAttribute('data-name') || '',
                 data_el: el.getAttribute('data-el') || '',
+                img_src: el.tagName === 'IMG' ? (el.getAttribute('src') || '') : '',
                 name: nameOf(el),
                 x: +r.x.toFixed(2), y: +r.y.toFixed(2),
                 w: +r.width.toFixed(2), h: +r.height.toFixed(2)};
@@ -306,6 +307,45 @@ def make_config(jobs, boxes, measure, width, height, font, out=None):
     }
 
 
+def _parse_css_linear_gradient(css_grad):
+    """Parse CSS linear-gradient(<deg>deg, <color1> <pos1>, ...) into SVG (x1,y1,x2,y2,stops)."""
+    import math
+    m = re.search(r'linear-gradient\((.*)\)', css_grad or '', re.I | re.S)
+    if not m:
+        return None
+    inner = m.group(1).strip()
+    parts = re.split(r',\s*(?![^(]*\))', inner)
+    if len(parts) < 2:
+        return None
+    deg = 180.0
+    start_idx = 0
+    ang_m = re.match(r'^(-?[\d.]+)deg$', parts[0].strip(), re.I)
+    if ang_m:
+        deg = float(ang_m.group(1))
+        start_idx = 1
+    elif parts[0].strip().lower().startswith('to '):
+        d = parts[0].strip().lower()
+        deg = {'to top': 0.0, 'to right': 90.0, 'to bottom': 180.0, 'to left': 270.0}.get(d, 180.0)
+        start_idx = 1
+    stops = []
+    raw_stops = parts[start_idx:]
+    for i, sp in enumerate(raw_stops):
+        sp = sp.strip()
+        pm = re.match(r'^(.*?)(?:\s+([\d.]+%))?$', sp)
+        if not pm:
+            continue
+        col = pm.group(1).strip()
+        off = pm.group(2) or ('%d%%' % round(i * 100 / max(1, len(raw_stops) - 1)))
+        stops.append((off, col))
+    if len(stops) < 2:
+        return None
+    rad = math.radians(deg)
+    dx, dy = math.sin(rad), -math.cos(rad)
+    x1, y1 = 50.0 - 50.0 * dx, 50.0 - 50.0 * dy
+    x2, y2 = 50.0 + 50.0 * dx, 50.0 + 50.0 * dy
+    return ('%.1f%%' % x1, '%.1f%%' % y1, '%.1f%%' % x2, '%.1f%%' % y2, stops)
+
+
 def build_text_svg(measure, width, height, font, assets=None, export_charts=False):
     """Emit real <text> runs from measure_dom output, with centered alignment.
 
@@ -314,6 +354,8 @@ def build_text_svg(measure, width, height, font, assets=None, export_charts=Fals
     semantic layer names on import.
     """
     lines = [make_base_svg(width, height).split('></svg>')[0] + '>']
+    defs_lines = []
+    grad_idx = 0
     # Painter order: large backgrounds first, small overlays last.
     def area(item):
         spec = item[1]
@@ -335,6 +377,15 @@ def build_text_svg(measure, width, height, font, assets=None, export_charts=Fals
             continue
         fs = num(t.get('fontSize'), 14)
         color = t.get('color') or '#ffffff'
+        parsed_grad = _parse_css_linear_gradient(t.get('bgGradient'))
+        if parsed_grad:
+            grad_idx += 1
+            gid = 'text-grad-%d' % grad_idx
+            x1, y1, x2, y2, stops = parsed_grad
+            stop_tags = ''.join('<stop offset="%s" stop-color="%s"/>' % (esc(o), esc(c)) for o, c in stops)
+            defs_lines.append('    <linearGradient id="%s" x1="%s" y1="%s" x2="%s" y2="%s">%s</linearGradient>'
+                              % (gid, x1, y1, x2, y2, stop_tags))
+            color = 'url(#%s)' % gid
         align = t.get('textAlign') or 'start'
         if align == 'center':
             tx, anchor = x + w / 2.0, 'middle'
@@ -357,6 +408,8 @@ def build_text_svg(measure, width, height, font, assets=None, export_charts=Fals
             attrs += ' data-el="%s"' % esc(semantic)
         lines.append('  <text %s>%s</text>' % (attrs, esc(raw)))
         n += 1
+    if defs_lines:
+        lines.insert(1, '  <defs>\n' + '\n'.join(defs_lines) + '\n  </defs>')
     lines.append('</svg>')
     return '\n'.join(lines), n
 
@@ -414,7 +467,7 @@ def svg_stats(svg_path):
         'masks': sum(1 for e in root.iter() if e.get('mask')),
         'gradient_text': sum(1 for t in root.iter(ns + 'text')
                              if (t.get('fill') or '').startswith('url(')),
-        'b64': raw.count('data:image/png;base64,'),
+        'b64': len(re.findall(r'data:image/(?:png|webp|gif|jpeg);base64,', raw)),
         'relative_href': len(re.findall(r'href="(?!data:)[^"]+"', raw)),
         'chart_options': len(re.findall(r'data-chart-option="', raw)),
         'names': sorted(set(re.findall(r'data-name="([^"]+)"', raw))),
@@ -448,6 +501,8 @@ def restore_painter_order(svg_path, assets):
         screen showed the axes and two lines while 74 of 76 text runs were hidden under
         the cards. Size says nothing about which layer belongs underneath.
         """
+        if g.tag == ns + 'defs':
+            return -1
         nm = (g.get('data-name') or '')
         has_img = any(True for _ in g.iter(ns + 'image'))
         has_text = any(True for _ in g.iter(ns + 'text'))
@@ -540,6 +595,10 @@ def main():
                     help='when the HTML has no data-name: keep at most N largest blocks')
     ap.add_argument('--export-charts', action='store_true',
                     help='also mark chartref__* groups with data-export="PNG" for Lanhu reference slices')
+    ap.add_argument('--fvs-out', default=None,
+                    help='optional FVS output directory; runs svg2fvs.cjs end-to-end and verifies 0 blanks/warnings')
+    ap.add_argument('--fvs-engine', default=None,
+                    help='path to svg2fvs.cjs (defaults to FVS_ENGINE env or local HTML转FVS应用)')
     args = ap.parse_args()
 
     html = Path(args.html).resolve()
@@ -660,7 +719,36 @@ def main():
             print('WARN cannot convert %s: %s' % (f, exc))
 
     # 4. base SVG (real text from measure) + config -> build_svg.py
+    # Keep design-layered.svg 100% RGBA PNG for Figma compatibility, and save original
+    # animated .webp/.gif sidecar mapping in animated-assets.json for svg2fvs.cjs.
     config = make_config(jobs, boxes, measure, args.width, args.height, args.font, out)
+    animated_map = {}
+    for job in jobs:
+        src_rel = (job.get('node') or {}).get('img_src') or ''
+        if not src_rel or not re.search(r'\.(webp|gif)(?:[?#].*)?$', src_rel, re.I):
+            continue
+        src_clean = src_rel.split('?')[0].split('#')[0]
+        src_file = (html.parent / src_clean).resolve()
+        if src_file.is_file() and job['data_name'] in config['assets']:
+            try:
+                with Image.open(src_file) as im:
+                    nf = getattr(im, 'n_frames', 1)
+                    if getattr(im, 'is_animated', False) or nf > 1:
+                        dest_anim = assets / src_file.name
+                        if not dest_anim.exists() or dest_anim.read_bytes() != src_file.read_bytes():
+                            shutil.copyfile(src_file, dest_anim)
+                        animated_map[job['data_name']] = {
+                            'file': str(dest_anim.resolve()),
+                            'format': src_file.suffix.lstrip('.').lower(),
+                            'frames': nf,
+                        }
+            except Exception:
+                pass
+    anim_json = out / 'animated-assets.json'
+    if animated_map:
+        anim_json.write_text(json.dumps(animated_map, ensure_ascii=False, indent=2), encoding='utf-8')
+    elif anim_json.exists():
+        anim_json.unlink()
     base_text, text_count = build_text_svg(measure, args.width, args.height,
                                            args.font, config['assets'],
                                            export_charts=args.export_charts)
@@ -728,14 +816,69 @@ def main():
         else:
             print('WARN structure_layers failed: %s' % (r.stdout or r.stderr or '')[:300])
 
-    # 7. compatibility check
+    # 7. compatibility check + animated asset & optional FVS closed-loop verification
+    anim_notes = []
+    try:
+        html_raw = html.read_text(encoding='utf-8', errors='replace')
+        for src_ref in sorted(set(re.findall(r'src=["\']([^"\']+\.(?:webp|gif))["\']', html_raw, re.I))):
+            p_img = (html.parent / src_ref).resolve()
+            if p_img.is_file():
+                with Image.open(p_img) as im:
+                    nf = getattr(im, 'n_frames', 1)
+                    if nf > 1:
+                        anim_notes.append(f'{src_ref}({nf}帧)')
+    except Exception:
+        pass
+
     check = out / '校验结果.txt'
-    r = subprocess.run([sys.executable, str(HERE / 'figma_compat.py'), '--svg', str(layered),
-                        '--assets', str(assets)],
-                       capture_output=True, text=True, encoding='utf-8', errors='replace')
-    (out / '校验结果.txt').write_text(
-        (r.stdout or "") + ('\n[stderr]\n' + (r.stderr or "") if r.stderr else '') +
-        '\n[exit] %d\n' % r.returncode, encoding='utf-8')
+    compat_cmd = [sys.executable, str(HERE / 'figma_compat.py'), '--svg', str(layered), '--assets', str(assets)]
+    r = subprocess.run(compat_cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    report_lines = [(r.stdout or '').rstrip()]
+    if r.stderr:
+        report_lines.append('[stderr]\n' + r.stderr.rstrip())
+    if anim_notes:
+        anim_msg = '[animated-assets] SVG 已用静态 PNG 占位（兼容 Figma），原始多帧动图已保存至 animated-assets.json 供 FVS 自动还原: ' + ', '.join(anim_notes)
+        report_lines.append(anim_msg)
+        print(anim_msg)
+
+    fvs_summary = None
+    if args.fvs_out:
+        engine = (args.fvs_engine
+                  or os.environ.get('FVS_ENGINE')
+                  or str(Path(r'E:\统一AI工具\HTML转FVS软件\HTML转FVS应用\packages\engine\svg2fvs.cjs')))
+        engine_path = Path(engine)
+        if not engine_path.is_file():
+            raise SystemExit('FVS engine not found: %s (pass --fvs-engine or set FVS_ENGINE)' % engine_path)
+        contract_rc = subprocess.run(['node', str(HERE / 'check-fvs-contract.cjs'), '--engine', str(engine_path)],
+                                     capture_output=True, text=True, encoding='utf-8', errors='replace')
+        if contract_rc.returncode != 0:
+            raise SystemExit('FVS contract failed:\n' + contract_rc.stdout + contract_rc.stderr)
+        fvs_out_dir = Path(args.fvs_out).resolve()
+        fvs_out_dir.mkdir(parents=True, exist_ok=True)
+        js = (
+            "const { run } = require(process.argv[1]);"
+            "run({ svgFile: process.argv[2], outDir: process.argv[3], name: process.argv[4] })"
+            ".then(r => { console.log(JSON.stringify(r)); })"
+            ".catch(e => { console.error(e); process.exit(1); });"
+        )
+        fr = subprocess.run(['node', '-e', js, str(engine_path), str(layered), str(fvs_out_dir), html.stem],
+                            capture_output=True, text=True, encoding='utf-8', errors='replace')
+        if fr.returncode != 0:
+            raise SystemExit('svg2fvs.cjs failed:\n' + fr.stdout + fr.stderr)
+        fvs_res = json.loads((fr.stdout or '{}').strip().splitlines()[-1])
+        st = (fvs_res.get('report') or {}).get('stats') or {}
+        fvs_summary = (
+            f"[fvs] file={fvs_res.get('fvsFile')} charts={st.get('charts')} "
+            f"chartBlank={st.get('chartBlank')} texts={st.get('texts')} "
+            f"bakedTexts={st.get('bakedTexts')} warnings={st.get('warnings')}"
+        )
+        report_lines.append(fvs_summary)
+        print(fvs_summary)
+        if st.get('chartBlank', 0) or st.get('warnings', 0):
+            raise SystemExit('FVS verification failed: ' + fvs_summary)
+
+    report_lines.append('[exit] %d' % r.returncode)
+    check.write_text('\n'.join(report_lines) + '\n', encoding='utf-8')
     print(r.stdout or "")
 
     stats = svg_stats(layered)

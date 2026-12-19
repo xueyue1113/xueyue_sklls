@@ -494,7 +494,7 @@ def parse_chart(path):
         'palette': [], 'gradient': [], 'subplots': {}, 'cond_fills': {},
         'dataset': '', 'category': '', 'series': [],
         'inner': 0, 'pie_radius': 100.0, 'rose_type': 'normal',
-        'gauge_value_col': '', 'gauge_target': 100.0, 'gauge_chute': 15.0,
+        'gauge_value_col': '', 'gauge_target': 100.0, 'gauge_chute': 15.0, 'gauge_style': 'slot',
         'gauge_track_color': '#48494F', 'gauge_label_color': '#F4DE82', 'gauge_label_fmt': '#0.00%',
         'legend_visible': None, 'legend_pos': '1', 'legend_color': '#82B9FF', 'legend_size': 10.0,
         'column_width': None, 'fixed_width': False, 'cat_gap': 40.0, 'is_bar': False,
@@ -663,6 +663,8 @@ def parse_chart(path):
                 info['pie_radius'] = float(el.get('radius'))
             except ValueError:
                 pass
+        elif el.tag == 'VanChartGaugePlotAttr' and el.get('gaugeStyle'):
+            info['gauge_style'] = el.get('gaugeStyle')
         elif el.tag == 'GaugeDetailStyleAttr':
             if el.get('chutePercent'):
                 try:
@@ -686,13 +688,15 @@ def parse_chart(path):
                     pass
             if el.get('isBar') == 'true':
                 info['is_bar'] = True
-        elif el.tag == 'Attr' and el.get('roundRadius'):
-            try:
-                rr = int(float(el.get('roundRadius')))
-                if rr > info['bar_radius'] and rr <= 20:
-                    info['bar_radius'] = rr
-            except ValueError:
-                pass
+        elif el.tag == 'DefaultAttr':
+            ab = el.find('./ConditionAttr/AttrList/Attr[@class="com.fr.chart.base.AttrBorder"]/AttrBorder/Attr')
+            if ab is not None and ab.get('roundRadius'):
+                try:
+                    rr = int(float(ab.get('roundRadius')))
+                    if rr > info['bar_radius'] and rr <= 20:
+                        info['bar_radius'] = rr
+                except ValueError:
+                    pass
         elif el.tag == 'Attr' and el.get('markerType'):
             if el.get('markerType') == 'NullMarker':
                 info['line_marker'] = False
@@ -780,7 +784,7 @@ def build_chart_option(chart, datasets, chart_theme, chart_override=None, live_c
                 'radius': '86%', 'center': ['50%', '54%'],
                 'progress': {'show': True, 'width': ring_w, 'roundCap': True, 'itemStyle': {'color': main_color}},
                 'axisLine': {'roundCap': True, 'lineStyle': {'width': ring_w, 'color': [[1, info['gauge_track_color']]]}},
-                'pointer': {'show': False}, 'axisTick': {'show': False},
+                'pointer': {'show': info.get('gauge_style', 'slot') not in ('slot', 'ring')}, 'axisTick': {'show': False},
                 'splitLine': {'show': False}, 'axisLabel': {'show': False},
                 'detail': {
                     'valueAnimation': False, 'offsetCenter': [0, '4%'],

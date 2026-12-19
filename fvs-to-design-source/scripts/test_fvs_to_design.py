@@ -397,6 +397,42 @@ class ReverseExportTests(unittest.TestCase):
         self.assertIn('"formatter": "0.80万元"', html)
         self.assertIn('"formatter": "4.61万元"', html)
 
+    def test_column_default_attr_radius_and_gauge_style_pointer(self):
+        """DefaultAttr AttrBorder roundRadius must not be polluted by AttrTooltip roundRadius,
+        and VanChartGaugePlotAttr gaugeStyle='pointer' must preserve pointer.show=True."""
+        spec_c = importlib.util.spec_from_file_location('contract_html', CONTRACT_SCRIPT)
+        contract_mod = importlib.util.module_from_spec(spec_c)
+        spec_c.loader.exec_module(contract_mod)
+        col_chart = self.work / 'col.chart'
+        col_chart.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<CC><Chart><Chart><Plot class="com.fr.plugin.chart.column.VanChartColumnPlot">
+  <ConditionCollection>
+    <DefaultAttr class="com.fr.chart.chartglyph.ConditionAttr">
+      <ConditionAttr name=""><AttrList>
+        <Attr class="com.fr.chart.base.AttrBorder"><AttrBorder><Attr lineStyle="0" isRoundBorder="false" roundRadius="0"/></AttrBorder></Attr>
+        <Attr class="com.fr.plugin.chart.base.AttrTooltip"><AttrTooltip><GI><AttrBorder><Attr lineStyle="0" isRoundBorder="false" roundRadius="4"/></AttrBorder></GI></AttrTooltip></Attr>
+      </AttrList></ConditionAttr>
+    </DefaultAttr>
+  </ConditionCollection>
+  <VanChartColumnPlotAttr fixedWidth="true" columnWidth="6" isBar="false"/>
+</Plot></Chart></Chart></CC>""", encoding='utf-8')
+        info_col = contract_mod.parse_chart(col_chart)
+        self.assertEqual(info_col['bar_radius'], 0)
+        self.assertEqual(info_col['column_width'], 6)
+
+        gauge_chart = self.work / 'gauge_ptr.chart'
+        gauge_chart.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+<CC><Chart><Chart><Plot class="com.fr.plugin.chart.gauge.VanChartGaugePlot">
+  <VanChartGaugePlotAttr gaugeStyle="pointer"/>
+</Plot></Chart></Chart></CC>""", encoding='utf-8')
+        info_g = contract_mod.parse_chart(gauge_chart)
+        self.assertEqual(info_g['gauge_style'], 'pointer')
+        opt_g = contract_mod.build_chart_option(
+            {'kind': 'd-chart-GAUGE_RING', 'info': info_g, 'rect': {'width': 200, 'height': 180}},
+            {}, {},
+        )
+        self.assertTrue(opt_g['series'][0]['pointer']['show'])
+
 
 if __name__ == '__main__':
     unittest.main()
