@@ -1,21 +1,21 @@
 ---
 name: fvs-screen-html
-description: 大屏 HTML 设计约束 → 蓝湖就绪分层 SVG → 帆软 FVS 一体化制作与转换的日常主入口 Skill（v1.1）。凡需产出「既能传蓝湖切图、又能 0-Chrome 转帆软 FVS」的大屏 HTML/SVG，平时仅需安装本 Skill，按规范标注并经统一引擎转换。
+description: 大屏 HTML 设计约束 → 蓝湖就绪分层 SVG → 帆软 FVS 一体化制作与转换的日常主入口 Skill（v1.2）。凡需产出「既能传蓝湖切图、又能 0-Chrome 转帆软 FVS」的大屏 HTML/SVG，平时仅需安装本 Skill，按规范标注并经统一引擎转换。
 ---
 
-# 大屏 HTML → 蓝湖 SVG → 帆软 FVS 一体化规范（v1.1）
+# 大屏 HTML → 蓝湖 SVG → 帆软 FVS 一体化规范（v1.2）
 
 > **日常唯一主入口 · 纯文本零脚本**：本 Skill 目录仅含 `.md` 与 `.html` 模板（严禁放入 `.cjs`/`.js`/`.py` 或二进制文件），确保网页端 Gemini 及任何云端 Agent 均可零障碍安装。转换器只认规范，绝不为单个 HTML 改引擎。
 
 **两种运行环境工作流**：
 
-- **网页端 / 云端 Agent（无本地终端）**：只按本规范 6 条克制原则与 `data-fvs-*` 契约输出单页/SPA 合规 HTML，**不要尝试执行本地命令**；交付前逐项完成静态自检：无嵌套 `data-fvs-module`、模块标题 ≤16 字且无 `${...}`、ECharts 属 8 类白名单且 `animation: false`（复杂图写 `data-fvs-chart="image"`）、真 `<table>` 单元格无半透明背景、`<select data-fvs-param>` 含静态 `<option>`、`infinite` 动效已标 `data-fvs-anim`（或已移除）。由用户下载 HTML 后在本地跑转换。
+- **网页端 / 云端 Agent（无本地终端）**：只按本规范 6 条克制原则与 `data-fvs-*` 契约输出单页/SPA 合规 HTML，**不要尝试执行本地命令**；交付前逐项静态自检：无嵌套 `data-fvs-module`、模块标题 ≤16 字且无 `${...}`、ECharts 属 8 类白名单且 `animation: false`（复杂图写 `data-fvs-chart="image"`）、真 `<table>` 单元格无半透明背景、`<select data-fvs-param>` 含静态 `<option>`、`infinite` 动效已标 `data-fvs-anim`（或已移除）。由用户下载 HTML 后在本地跑转换。
 - **本地 Agent（有本机终端）**：写完 HTML 后调用 `E:\统一AI工具\HTML转FVS软件\HTML转FVS应用\tools\html-to-fvs.cjs --lint-only --json` 循环修至 0 Error，再一键输出蓝湖就绪 SVG + 轻量 `.fvs`。
 
 **一次产出双交付（本地引擎）**：单次 Playwright 会话产出：
 
 1. **蓝湖就绪 SVG 设计源包**：`design.svg`（已内置 `data-export="PNG"`，`id === data-name`；`page-bg__001`、`chartref__*` 与 `<text>` 均不标 `data-export`）+ `assets/` + `tables.json` + `interactions.json` +（如有动图）`animated-assets.json`
-2. **帆软大屏工程**：`*.fvs`（多页不同高度一页一个 `.fvs`，`ADAPTIVE=WIDTH_FILL`，默认方案 A PNG8 调色板瘦身 85%+）
+2. **帆软大屏工程**：`*.fvs`（多页不同高度一页一个 `.fvs`，`ADAPTIVE=WIDTH_FILL`，默认方案 A PNG8 调色板瘦身 85%+，0 JPEG）
 
 ## 一、FVS 友好设计 6 条克制原则（防过量设计）
 
@@ -23,7 +23,7 @@ description: 大屏 HTML 设计约束 → 蓝湖就绪分层 SVG → 帆软 FVS 
 2. **适度颗粒（8–15 模块）**：每屏平级 `data-fvs-module` 控制在 8–15 个，严禁嵌套；小图标/静态 `<img>` 自动拆出（`icon__*`/`photo__*`），KPI 子卡按需显式标 `data-fvs-card`。
 3. **图表 8 类白名单 + 显式降级**：原生优先用 `LINE`/`AREA`/`COLUMN`/`BAR`/`STACK_COLUMN`/`COLUMN_LINE`/`STACK_COLUMN_LINE`/`PIE`；雷达、词云、关系图、地图等复杂图显式标 `data-fvs-chart="image"` 走 2x 切图。
 4. **点睛动效 1–3 处**：仅保留核心视觉焦点动效，单动图尽量 **≤300KB**，CSS/SVG/Canvas 动效务必标 `data-fvs-anim`；其余保持静态以免拖慢大屏首屏与包体积。
-5. **6 类原生交互克制使用**：只使用标准筛选、导出、跳转、页内 Tab、状态芯片、显隐弹窗；顶部导航 Tab 若要保持视觉还原又可点击，交由引擎输出表格双态 `ImageBackground` + 真文字 + 点击 JS（`webPagePopover` / 切页）。
+5. **15 类高频交互按需克制使用**：优先选用下表标准 `data-fvs-*` 契约；**明确克制不做**：3D 场景/漫游、地图逐级下钻、填报录入回写、复杂 `:hover` 悬浮提示态重构（保持大屏展示与轻量联动定位）。
 6. **按内容自然分屏**：不同业务视角拆为独立页（SPA 多页或独立 HTML），按实际内容定高，不把超长信息强行塞进 1920×1080 单屏。
 
 ## 二、页面骨架与三种形态
@@ -31,7 +31,7 @@ description: 大屏 HTML 设计约束 → 蓝湖就绪分层 SVG → 帆软 FVS 
 画布宽高一律以 DOM 实测为准，不再硬编码高度：
 
 - **单页 HTML**：`<div data-fvs-canvas>`（兼容 `#screen-canvas`），采集前引擎自动清除祖先缩放 `transform`（兼容 `#stage-scaler`）。
-- **单文件多页 SPA**：挂载 `window.__FVS_PAGES__ = [{ id, title, height }]` 与 `window.__FVS_NAV__ = function (pageId) { ... }`（兼容旧 `PAGES` + `navigateTo`/`switchPage`）。
+- **单文件多页 SPA**：挂载 `window.__FVS_PAGES__ = [{ id, title, height }]` 与 `window.__FVS_NAV__ = function (pageId) { ... }`。
 - **多文件列表**：直接向 CLI 传入多个文件（如 `a.html b.html`），逐文件独立产出设计源目录与 `.fvs`。
 
 ```html
@@ -39,41 +39,61 @@ description: 大屏 HTML 设计约束 → 蓝湖就绪分层 SVG → 帆软 FVS 
   <div data-fvs-canvas style="width:1920px;height:1080px">
     <div class="page-bg">…纯背景装饰（天然归入底图 page-bg__001）…</div>
     <header data-fvs-module="页头">…</header>
-    <nav data-fvs-module="页签栏">…</nav><!-- 顶部 Tab 自动双态表格/真文字+点击 JS -->
-    <section data-fvs-module="核心指标">…</section>
-    <section data-fvs-module="月度经营趋势">
+    <section data-fvs-module="筛选栏">
+      <select data-fvs-param="org_id"><option value="all" selected>全部</option></select>
+      <button data-fvs-query>查询</button>
+      <button data-fvs-reset>重置</button>
+    </section>
+    <section data-fvs-module="月度经营趋势" data-fvs-refresh="30">
       <h2>月度经营趋势</h2>
-      <div data-fvs-chart style="width:100%;height:320px"></div>
+      <div data-fvs-chart data-fvs-link="关键岗位调动:dept" style="width:100%;height:320px"></div>
     </section>
     <section data-fvs-module="关键岗位调动">
       <h2>关键岗位调动</h2>
       <button data-fvs-export>导出Excel</button>
-      <div style="max-height:260px;overflow-y:auto"><table>…</table></div>
+      <div style="max-height:260px;overflow-y:auto">
+        <table data-fvs-freeze="1" data-fvs-marquee="row,2s" data-fvs-link="月度经营趋势:dept:0">…</table>
+      </div>
     </section>
-    <footer data-fvs-module="页脚">…</footer>
   </div>
 </div>
 ```
 
-## 三、语义标注契约（核心结构 + 双模式动图 + 6 类标准交互）
+## 三、语义标注契约（核心结构 + 15 类标准交互全量速查）
+
+### 3.1 结构、图表与双模式动图
 
 | 分类 | 属性 | 写法示例 | 转换行为 |
 | --- | --- | --- | --- |
-| **模块** | `data-fvs-module="标题"` | `<section data-fvs-module="关键岗位调动">` | 最小切图与 `d-group` 分组单元（`模块 · 标题`，**≤16 字、严禁嵌套**）；`design.svg` 自动标 `image__m*` + `data-export="PNG"`。`<header>`/`<footer>`/`<nav>` 默认烘图，其他标签按需加 `data-fvs-bake` |
-| **子卡（可选）** | `data-fvs-card="标题"` | `<div data-fvs-card="在职总人数">` | 允许放于模块内；切外层底框时隐藏，独立透明切出 `card__*`（`data-export="PNG"`）并归入所属分组 |
-| **图标/图片（自动）** | 可选 `data-fvs-icon` | `<svg>…</svg>` / `<img src="…">` | 非烘图模块内 8–180px `<svg>` 与静态 `<img>` 自动拆出为 `icon__*`/`photo__*`（`data-export="PNG"`） |
-| **图表** | `data-fvs-chart` | `<div data-fvs-chart>` / `="image"` | 默认从 ECharts 5.x 实例读 `getOption()` 生成原生图表（`chartref__*`，**无 `data-export`**）；`"image"` 降级为 2x 切图（`image__chart_*`，`data-export="PNG"`） |
-| **动图（原图）** | 自动识别多帧 `.gif`/`.webp` | `<img src="assets/glow.webp">` | 自动探测帧数：切模块时隐藏，原字节直通进 `assets/` + `animated-assets.json`，FVS 设 `animated: true` |
-| **动图（录帧）** | `data-fvs-anim` | `<div data-fvs-anim="2s,12fps">` | CSS/SVG/Canvas 动效（默认 `2s,10fps`）：透明连拍合成动态 `.webp`，`design.svg` 输出 `anim__*`（`data-export="PNG"` 供蓝湖占位） |
-| **交互 1 · 筛选** | `data-fvs-param="名"` | `<select data-fvs-param="org_id">` | 转 FVS 原生控件并绑定同名参数；静态 `<option>` 必写，切图时隐藏避免重影 |
-| **交互 2 · 导出** | `data-fvs-export` | `<button data-fvs-export>导出Excel</button>` | 按钮烘图 + 顶层 1×1 透明 `d-image` 热区，导出所属模块内 `<table>` |
-| **交互 3 · 跳转** | `data-fvs-nav="pageId"` | `<a data-fvs-nav="home">返回总览</a>` | 顶层 1×1 透明 `d-image` 热区 + `webPagePopover`（`_self`）+ 自动写 `store.computes` URL 公式；顶部导航 Tab 支持表格双态 `ImageBackground` + 真文字 + 点击 JS |
-| **交互 4 · 页内 Tab** | `data-fvs-tabs` | 容器标 `data-fvs-tabs`，子项 `data-tab-target` | 转 FVS 原生 `tabSlideshowWidget` / `tabPaneWidget` |
-| **交互 5 · 状态芯片** | `data-fvs-chips` | 按钮组标 `data-fvs-chips="status_filter"` | 转 `chipGroupEC` + 参数/联动 |
-| **交互 6 · 显隐弹窗** | `data-fvs-toggle="目标id"` | `<button data-fvs-toggle="drawer">详情</button>` | 转 FVS `visibleControl` 显示/隐藏目标模块或弹窗层 |
+| **模块** | `data-fvs-module="标题"` | `<section data-fvs-module="关键岗位调动">` | 最小切图与 `d-group` 分组单元（**≤16 字、严禁嵌套**）；`<header>`/`<footer>`/`<nav>` 默认烘图，其他标签按需加 `data-fvs-bake` |
+| **子卡（可选）** | `data-fvs-card="标题"` | `<div data-fvs-card="在职总人数">` | 允许放于模块内；独立透明切出 `card__*`（`data-export="PNG"`）并归入所属分组 |
+| **图标/图片（自动）** | 可选 `data-fvs-icon` | `<svg>…</svg>` / `<img src="…">` | 非烘图模块内 8–180px `<svg>` 与静态 `<img>` 自动拆出为 `icon__*`/`photo__*` |
+| **图表** | `data-fvs-chart` | `<div data-fvs-chart>` / `="image"` | 默认读 ECharts 5.x `getOption()` 生成原生图表（`chartref__*`，无 `data-export`）；`"image"` 降级为 2x 切图 |
+| **动图（原图）** | 自动识别多帧 `.gif`/`.webp` | `<img src="assets/glow.webp">` | 自动探测帧数：原字节直通进 `assets/` + `animated-assets.json`，FVS 设 `animated: true` |
+| **动图（录帧）** | `data-fvs-anim` | `<div data-fvs-anim="2s,12fps">` | CSS/SVG/Canvas 动效（默认 `2s,10fps`）：透明连拍合成动态 `.webp`，`design.svg` 输出 `anim__*` |
 | **辅助** | `data-fvs-ignore` | `<div data-fvs-ignore>` | 调试条/演示浮层，校验与采集自动忽略 |
 
-> 已废弃手写旧属性：`data-fvs-scroll`、`data-fvs-bg`、`data-fvs-scaler`（均已自动识别）。
+### 3.2 15 类标准交互速查表
+
+| 分组 | # | 交互能力 | 属性与写法示例 | FVS 落盘行为 |
+| --- | --- | --- | --- | --- |
+| **筛选与按钮** | 1 | 参数筛选控件 | `<select data-fvs-param="org_id">`（须含静态 `<option>`） | 原生控件 + 同名参数登记 `store.parameterConfigs` |
+| | 2 | 查询按钮 | `<button data-fvs-query>`（可选 `="模块1,模块2"`） | 独立 `icon__query_NN.png` (`d-image`) + 点击 JS 收集参数并 `refresh()` 目标 |
+| | 3 | 重置按钮 | `<button data-fvs-reset>`（可选 `="模块1,模块2"`） | 独立 `icon__reset_NN.png` (`d-image`) + 点击 JS `setValue(默认值)` 并 `refresh()` |
+| **表格增强** | 4 | 导出 Excel | `<button data-fvs-export>` | 独立 `icon__export_NN.png` (`d-image`) + `exportReportToExcel("simple")` |
+| | 5 | 折叠树表 | `<table data-fvs-tree="multi">` + `<tr data-tree-id data-tree-parent data-tree-expanded>` | 内置 `ds_tree_*` + 2 行动态模板行；支持 `"multi"`/`"accordion"` 及 `data-tree-col="0"` |
+| | 6 | 表格跑马灯 | `<table data-fvs-marquee="row,2s">`（空值默认逐条向上 2s 悬停暂停） | `d-workbook-x` `props.marquee`（支持 `row`/`page`、`up`/`down`/`left`/`right`、`speed=N`、`nohover`），零 JS |
+| | 7 | 表格表头冻结 | `<table data-fvs-freeze="1">`（`thead` + `overflow:auto` 默认自动冻结，`"0"` 关闭） | `.ec` 写入 `<HR F="0" T="N-1"/>` + `<UPFCR COLUMN="false" ROW="true"/>` + `<USE REPEAT="true" PAGE="true"/>` |
+| **跳转与弹层** | 8 | 页面跳转 / 新窗 | `<a data-fvs-nav="home">` / `<a data-fvs-nav="home,_blank">` | 顶层 1×1 透明 `d-image` + `webPagePopover`（默认 `_self`，第二段 `_blank` 新窗）+ `store.computes` URL 公式 |
+| | 9 | 网页弹窗 | `<button data-fvs-popup="https://…/detail,1000x700">`（支持 `pageId`） | `d-image` 热区 + `webPagePopover`（`actionType: "_dialog"`, `dialogType: "center"`, 默认 `960x640`）+ URL 公式 |
+| | 10 | 显隐切换 | `<button data-fvs-toggle="目标id">` | `d-image` 热区 + `setVisible()` 切换目标模块或弹窗层 |
+| **页签与状态** | 11 | 页内 Tab | 容器标 `data-fvs-tabs`，子项标 `data-tab-target` | 原生 `d-slideshow` + 双态 `ImageBackground` Tab 栏（`showCardByIndex`） |
+| | 12 | Tab 自动轮播 | `<div data-fvs-tabs="焦点" data-fvs-autoplay="4">`（秒，≥2s） | 仅默认可见主 `d-slideshow` 开启 `carousel: { autoplay: true, autoplaySpeed: ms, type: 'single' }` |
+| | 13 | 状态芯片组 | `<div data-fvs-chips="status_filter">` | `chipGroupEC` + 参数切换 |
+| **联动与刷新** | 14 | 图表点击联动 | `<div data-fvs-chart data-fvs-link="明细表,趋势图:dept">`（默认 `chart_category`） | 图表 `triggers` (`CATEGORY`/`SERIES`/`VALUE`) + `widgetLink` 指向目标数据组件并登记参数 |
+| | 15 | 表格联动 / 定时刷新 | `<table data-fvs-link="趋势图:dept:0">`；`data-fvs-refresh="30"`（可挂模块/图表/表） | 表格数据行挂 `<NameJavaScriptGroup>` 传行值局部刷新（表头不挂，树表避开树干列）；定时刷新写 `w.refresh = { open: true, interval }` |
+
+> **明确克制不做**：3D 场景/漫游、地图逐级下钻、填报录入回写、复杂 `:hover` 悬浮提示态重构。已废弃手写旧属性：`data-fvs-scroll`、`data-fvs-bg`、`data-fvs-scaler`（均已自动识别）。
 
 ## 四、蓝湖就绪 SVG、字体与表格安全规范
 
@@ -82,7 +102,7 @@ description: 大屏 HTML 设计约束 → 蓝湖就绪分层 SVG → 帆软 FVS 
 - **字体与文字**：优先 `"Microsoft YaHei", "PingFang SC", Arial, sans-serif`；标题与数值用真 DOM 节点，运行态禁留 `${...}`。
 - **真 `<table>`**：使用 `<thead>`/`<tbody>`；**单元格禁止半透明背景**（FVS 会画成实色），斑马纹交由底图或实色承担，滚动直接写 CSS `max-height` + `overflow`。
 
-## 五、转换命令与门禁速查（6 Error + 4 Warning）
+## 五、转换命令与门禁速查（7 Error + 4 Warning）
 
 ```powershell
 # 1) 门禁预检：输出 JSON 修复清单，修至 0 Error
@@ -95,8 +115,8 @@ node "E:\统一AI工具\HTML转FVS软件\HTML转FVS应用\tools\html-to-fvs.cjs"
 node "E:\统一AI工具\HTML转FVS软件\HTML转FVS应用\tools\html-to-fvs.cjs" "<file.html>" --out "<outdir>" --auto-axis --lossless
 ```
 
-- **`--lossless`**（或环境变量 `FVS_LOSSLESS=1`）：关闭默认方案 A PNG8 调色板压缩，改为纯无损 truecolor PNG 输出（体积更大，适合极高精度对比归档）。
-- **2G 低内存服务器**：仅上传完整 SVG 设计源包即可 0-Chrome 转 `.fvs`（即使目录含 `.html` 也自动跳过 Chromium，可配 `LOW_MEM=1`）。
+- **`--lossless`**（或 `FVS_LOSSLESS=1`）：关闭默认 PNG8 调色板压缩，改为纯无损 truecolor PNG 输出。
+- **2G 低内存服务器**：仅上传完整 SVG 设计源包即可 0-Chrome 转 `.fvs`（可配 `LOW_MEM=1`）。
 - 其他参数：`--page <id>`、`--design-out <dir>`、`--page-urls <json|path>`、`--page-url-base <prefix>`、`--install`。
 
 | 级别 | 规则 | 判定条件 | 修复指引 |
@@ -107,20 +127,19 @@ node "E:\统一AI工具\HTML转FVS软件\HTML转FVS应用\tools\html-to-fvs.cjs"
 | **Error** | `E4_INVALID_CHART` | 非 `"image"` 图无 ECharts 实例或 `series` 为空 | 检查初始化时机或改 `data-fvs-chart="image"` |
 | **Error** | `E5_INVALID_PARAM` | 参数名非法、重名或 `<select>` 无选项 | 规范标识并补齐静态 `<option>` |
 | **Error** | `E6_RUNTIME_ERROR` | 加载/切页发生未捕获 JS 异常 | 修复脚本报错 |
+| **Error** | `E7_INVALID_TREE` | `table[data-fvs-tree]` 缺/重复 `data-tree-id`、悬空父 ID 或存在环 | 补齐唯一 ID、修正父引用并断开环 |
 | **Warn** | `W1_UNGROUPED_CONTENT` | 模块外存在非装饰大块文本或卡片 | 确认是否漏标 `data-fvs-module` |
 | **Warn** | `W2_UNVERIFIED_CHART` | ECharts 类型不在 8 类白名单，退回切图 | 改白名单或显式标 `data-fvs-chart="image"` |
 | **Warn** | `W3_BROKEN_INTERACTION` | 导出模块无表、跳转未知页或显隐目标缺失 | 核对绑定关系与目标 ID |
-| **Warn** | `W4_UNTAGGED_ANIMATION` | 检测到未标 `data-fvs-anim` 的 `infinite` 动效 | 补标 `data-fvs-anim` 录帧，或去掉无意义常驻动效 |
+| **Warn** | `W4_UNTAGGED_ANIMATION` | 检测到未标 `data-fvs-anim` 的 `infinite` 动效 | 补标 `data-fvs-anim` 录帧，或去掉常驻动效 |
 
 ## 六、参考脚手架与 Skill 按需搭配
 
 **参考文件**：单页脚手架 [references/starter-single.html](references/starter-single.html) ｜ 多页 SPA 骨架 [references/starter-spa.html](references/starter-spa.html) ｜ 存量改造 SOP [references/legacy-migration-sop.md](references/legacy-migration-sop.md)
 
-**为什么不硬合并所有 Skill**：保持日常上下文精简，工具型 Skill 按场景外挂：
-
 | 场景 | 安装 / 搭配 Skill | 说明 |
 | --- | --- | --- |
-| 日常制作大屏 HTML + 蓝湖 SVG + FVS | **仅 `fvs-screen-html`** | 覆盖编写、脚手架、蓝湖就绪标记与一键转 FVS |
+| 日常制作大屏 HTML + 蓝湖 SVG + FVS | **仅 `fvs-screen-html`** | 覆盖编写、脚手架、蓝湖标记、15 类交互与一键转 FVS |
 | 从参考图按 SSIM 还原视觉稿 | + `big-screen-design-brief` | 视觉设计规范与参考图还原工作流 |
 | 需进 Figma 插件批量打标并上传蓝湖 | + `figma-lanhu-export-marker` | 提供 `build_manifest.py` 与 Figma 开发插件 |
 | 老 `.fvs` 反向拆回 HTML/设计源 | `fvs-to-design-source`（独立） | 逆向还原工具，日常正向制作不需要 |
@@ -131,4 +150,4 @@ node "E:\统一AI工具\HTML转FVS软件\HTML转FVS应用\tools\html-to-fvs.cjs"
 ## 七、防返工红线
 
 1. **绝不为单个 HTML 改引擎**：先按本规范修 HTML 副本；确属通用引擎缺陷再走引擎修复与 Golden 回归。
-2. **严守历史底线**：不整屏烘一张大图；严禁静态 PNG 转 JPEG；动态 `.gif`/`.webp` 原字节直通并标 `animated: true`；透明热区用 1×1 `d-image` 不用 `d-workbook-x`；多页不同高度一页一个 `.fvs` + `WIDTH_FILL`。
+2. **严守历史底线**：不整屏烘一张大图；严禁静态 PNG 转 JPEG；动态 `.gif`/`.webp` 原字节直通并标 `animated: true`；透明热区与按钮用 `d-image` 不用 `d-workbook-x`；弹窗 `actionType` 必须为 `"_dialog"`；多页不同高度一页一个 `.fvs` + `WIDTH_FILL`。
