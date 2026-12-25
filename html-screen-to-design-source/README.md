@@ -33,11 +33,11 @@ result.
 
 ```bash
 # this skill lives in a monorepo: one repo, one folder per skill
-git clone https://github.com/xueyue88888888-arch/xueyue_sklls ~/skills-src
+git clone https://github.com/xueyue1113/xueyue_sklls ~/skills-src
 cp -R ~/skills-src/html-screen-to-design-source ~/.claude/skills/
 
 # or install just this one
-npx skills add xueyue88888888-arch/xueyue_sklls@html-screen-to-design-source
+npx skills add xueyue1113/xueyue_sklls@html-screen-to-design-source
 ```
 
 **Requirements**
@@ -152,9 +152,9 @@ examples/config.example.json  config for build_svg.py
   from real layout errors instead of pretending they are zero.
 - `backdrop-filter` cannot be reproduced in SVG — that slice must be baked.
 
-## License
+## License & Attribution
 
-MIT — see [LICENSE](../LICENSE).
+Apache-2.0 — see [LICENSE](../LICENSE) and [NOTICE](../NOTICE). Any redistribution or derivative work must retain [NOTICE](../NOTICE) and credit the original author **xueyue** (`https://github.com/xueyue1113/xueyue_sklls`).
 
 Contributions welcome, especially: adapters for other chart libraries, a MasterGo/Pixso
 compat table, and CI recipes that run `figma_compat.py` on every build.

@@ -209,7 +209,7 @@ P1/P2 里有风格类规则（缩进、大小写、行宽），如果你团队�
 
 ## 许可
 
-MIT — 见本目录 [LICENSE](LICENSE)（仓库根还有一份 [LICENSE](../LICENSE)）。
+Apache-2.0 — 见本目录 [LICENSE](LICENSE) 与仓库根 [NOTICE](../NOTICE)（再分发与衍生作品须保留原作者 **xueyue** 署名及来源链接 `https://github.com/xueyue1113/xueyue_sklls`）。
 ); do python bin/sqlguard.py check "$f" || exit 1; done
 ```
 
@@ -300,4 +300,4 @@ P1/P2 里有风格类规则（缩进、大小写、行宽），如果你团队�
 
 ## 许可
 
-MIT — 见本目录 [LICENSE](LICENSE)（仓库根还有一份 [LICENSE](../LICENSE)）。
+Apache-2.0 — 见本目录 [LICENSE](LICENSE) 与仓库根 [NOTICE](../NOTICE)（再分发与衍生作品须保留原作者 **xueyue** 署名及来源链接 `https://github.com/xueyue1113/xueyue_sklls`）。

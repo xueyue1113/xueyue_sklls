@@ -6,7 +6,7 @@ FineReport FVS you can still edit · keep SQL and spreadsheet results auditable.
 **7 个技能，三条链路：** 设计稿交付 / 帆软 FVS 还原与反推 / 数据质量与 SQL。
 面向 Claude Code、Alma、WorkBuddy 或任何能读文件的助手——每个技能都是一个文件夹，装法见 [Install](#install)。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Skills](https://img.shields.io/badge/skills-7-brightgreen.svg)](#whats-in-here)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](issues)
 
@@ -72,14 +72,14 @@ Everything is a plain folder with a `SKILL.md`. Pick your agent:
 | **Any other assistant** | its skills directory | copy the folder in; if it has no skill system, paste the `SKILL.md` into the chat and keep the referenced files at hand |
 
 ```bash
-git clone https://github.com/xueyue88888888-arch/xueyue_sklls ~/skills-src
+git clone https://github.com/xueyue1113/xueyue_sklls ~/skills-src
 cd ~/skills-src && ./install.sh          # Alma: all skills
 ```
 
 Or through a skills registry:
 
 ```bash
-npx skills add xueyue88888888-arch/xueyue_sklls@html-screen-to-design-source
+npx skills add xueyue1113/xueyue_sklls@html-screen-to-design-source
 ```
 
 ### Requirements
@@ -180,7 +180,8 @@ coordinates, skipping a mask that would have made Figma drop the background enti
 ├── sql-standard/                     SKILL.md + bin/ + rules/ + cases/ + templates/
 ├── agent-table-dedup/                SKILL.md + references/
 ├── install.ps1 / install.sh          sync skills into the local Alma directory
-└── LICENSE
+├── LICENSE                           Apache License 2.0
+└── NOTICE                            required creator attribution notice
 ```
 
 Each skill is self-contained: read its own `SKILL.md` first, then the files it references.
@@ -199,9 +200,12 @@ Each skill is self-contained: read its own `SKILL.md` first, then the files it r
 Issues and PRs welcome. If a skill failed you, say **which step** broke and **what you saw** —
 that is worth more than a star, and it lands in the next revision.
 
-## License
+## License & Attribution
 
-MIT — see [LICENSE](LICENSE).
+Licensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+- **Original author / creator**: **xueyue** ([github.com/xueyue1113](https://github.com/xueyue1113) · [xueyue.zckj.store](https://xueyue.zckj.store))
+- **Required attribution (Apache-2.0 Section 4(d))**: Any redistribution, fork, bundled package, integration, or derivative work (including individual skill folders, `SKILL.md` files, scripts, plugins, or templates) must retain both [LICENSE](LICENSE) and [NOTICE](NOTICE), and keep clear attribution to **xueyue** with a link to `https://github.com/xueyue1113/xueyue_sklls` wherever attribution notices normally appear.
 
 ---
 
@@ -227,5 +231,7 @@ WorkBuddy 建技能后导入该文件夹的 `SKILL.md`；其他助手把文件�
 `image-to-editable-fvs`）必须用能看图、能读图中文字的多模态模型，纯文本模型会编文案和坐标。
 
 **按交付选择流程**：局部改卡片直接修改并预览；需要设计源再导出 SVG；需要实际 FVS 时先确认外部引擎和模板。素材分类按当前内容判断。
+
+**许可证与署名**：本项目采用 **Apache-2.0** 协议（见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)），原作者为 **xueyue**（[github.com/xueyue1113](https://github.com/xueyue1113) · [xueyue.zckj.store](https://xueyue.zckj.store)）。再分发、二开、整合或引用任意子技能时，请按 Apache-2.0 第 4(d) 条保留 `LICENSE` 与 `NOTICE` 并显式署名原作者及来源仓库链接。
 
 </details>
