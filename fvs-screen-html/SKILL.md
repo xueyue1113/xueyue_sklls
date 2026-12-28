@@ -9,12 +9,12 @@ description: 大屏 HTML 设计约束 → 蓝湖就绪分层 SVG → 帆软 FVS 
 
 **两种运行环境工作流**：
 
-- **网页端 / 云端 Agent（无本地终端）**：只按本规范 6 条克制原则与 `data-fvs-*` 契约输出单页/SPA 合规 HTML，**不要尝试执行本地命令**；交付前逐项静态自检：无嵌套 `data-fvs-module`、模块标题 ≤16 字且无 `${...}`、ECharts 属 8 类白名单且 `animation: false`（复杂图写 `data-fvs-chart="image"`）、真 `<table>` 单元格无半透明背景、`<select data-fvs-param>` 含静态 `<option>`、`infinite` 动效已标 `data-fvs-anim`（或已移除）。由用户下载 HTML 后在本地跑转换。
-- **本地 Agent（有本机终端）**：写完 HTML 后调用 `E:\统一AI工具\HTML转FVS软件\HTML转FVS应用\tools\html-to-fvs.cjs --lint-only --json` 循环修至 0 Error，再一键输出蓝湖就绪 SVG + 轻量 `.fvs`。
+- **网页端 / 云端 Agent（无本地终端）**：只按本规范 6 条克制原则、最小粒度切图约束与 `data-fvs-*` 契约输出单页/SPA 合规 HTML，**不要尝试执行本地命令**；交付前逐项静态自检：无嵌套 `data-fvs-module`、模块标题 ≤16 字且无 `${...}`、ECharts 属 8 类白名单且 `animation: false`（Chart.js/复杂图写 `data-fvs-chart="image"`）、真 `<table>` 单元格无半透明背景、`<select data-fvs-param>` 含静态 `<option>`、`infinite` 动效已标 `data-fvs-anim`（或已移除）、**页头竖线用独立 `1px` 元素不绑在 logo 容器 `border-r` 上、小圆点/信号条/装饰斜条加 `data-fvs-icon`、导出/查询按钮优先空胶囊+图标+真文本、Tab/口径切换外框与按钮及文字分离**。由用户下载 HTML 后在本地跑转换。
+- **本地 Agent（有本机终端）**：写完 HTML 后调用 `E:\统一AI工具\HTML转FVS软件\HTML转FVS应用\tools\html-to-fvs.cjs --lint-only --json` 循环修至 0 Error，再一键输出蓝湖/Figma 就绪 SVG + 轻量 `.fvs`（多帧 `.webp` 动效自动额外校验静态首帧版 `design-figma.svg` 供 Figma 导入）。
 
 **一次产出双交付（本地引擎）**：单次 Playwright 会话产出：
 
-1. **蓝湖就绪 SVG 设计源包**：`design.svg`（已内置 `data-export="PNG"`，`id === data-name`；`page-bg__001`、`chartref__*` 与 `<text>` 均不标 `data-export`）+ `assets/` + `tables.json` + `interactions.json` +（如有动图）`animated-assets.json`
+1. **蓝湖 / Figma 就绪 SVG 设计源包**：`design.svg`（已内置 `data-export="PNG"`，`id === data-name`；`page-bg__001`、`chartref__*` 与 `<text>` 均不标 `data-export`；Tab 栏按钮以 `data-role="tab-preview"` 双轨保留空底框 + 可编辑 `<text>`，浏览器/Figma 打开完整可见，转 FVS 自动跳过零叠影）+ `assets/`（全 RGBA PNG）+ `tables.json` + `interactions.json` +（如有动图）`animated-assets.json`（及可供 Figma 零警告导入的静态首帧 `design-figma.svg`）
 2. **帆软大屏工程**：`*.fvs`（多页不同高度一页一个 `.fvs`，`ADAPTIVE=WIDTH_FILL`，默认方案 A PNG8 调色板瘦身 85%+，0 JPEG）
 
 ## 一、FVS 友好设计 6 条克制原则（防过量设计）
@@ -95,9 +95,15 @@ description: 大屏 HTML 设计约束 → 蓝湖就绪分层 SVG → 帆软 FVS 
 
 > **明确克制不做**：3D 场景/漫游、地图逐级下钻、填报录入回写、复杂 `:hover` 悬浮提示态重构。已废弃手写旧属性：`data-fvs-scroll`、`data-fvs-bg`、`data-fvs-scaler`（均已自动识别）。
 
-## 四、蓝湖就绪 SVG、字体与表格安全规范
+## 四、最小粒度切片、蓝湖 / Figma 就绪 SVG、字体与表格安全规范
 
-- **蓝湖/Figma 契约开箱即用**：`design.svg` 所有静态切图组（`image__*`、`card__*`、`icon__*`、`photo__*`、`anim__*`）均满足 `id === data-name` 且带 `data-export="PNG"`；`page-bg__001`、`chartref__*` 与 `<text>` 绝不带 `data-export`，可直接喂给 `figma-lanhu-export-marker/scripts/build_manifest.py` 零报错生成切图清单。
+- **最小粒度原子切片（防文字/图标/边框粘连，网页端写 HTML 必守）**：
+  1. **页头竖分割线**：禁止挂在 Logo 容器的 `border-r` 上（会切出包住 Logo 的大空框），改用独立 `<span class="block w-[1px] h-[28px] ..."></span>`。
+  2. **小装饰与状态件**：面板标题左侧圆点、状态圆点、信号条、右侧斜条统一标 `data-fvs-icon`，确保模块底框 `mod_*.png` 零杂点。
+  3. **胶囊/按钮拆分**：返回/导出/查询按钮优先采用「空胶囊框 + 独立图标 `<svg data-fvs-icon>` + 真实 `<text>`」（导出/查询/重置推荐保留 `data-action="export-table"|"query"|"reset"`，由引擎切出空底框 `icon__export_*.png` 并挂原生事件）。
+  4. **Tab / 分段开关双轨**：外层槽容器（如 `.hud-scope-group`、`[role="tablist"]`）只切空槽底框，严禁把按钮文字或激活蓝框烘进容器底图；`design.svg` 内每个 Tab 项以 `data-role="tab-preview"` 输出原子底框 + 独立可编辑 `<text>`（浏览器/Figma 打开完整显示文字与激活态），`svg2fvs` 自动跳过该层交由原生 `d-slideshow` 接管交互，零叠影。
+  5. **子卡与图表**：KPI 子卡标 `data-fvs-card`（拆出 `card__mXX_YY.png`），非 ECharts 图表（如 Chart.js）外容器标 `data-fvs-chart="image"`（拆出 `image__chart_*.png`）。
+- **蓝湖 / Figma 契约开箱即用**：`design.svg` 所有静态切图组（`image__*`、`card__*`、`icon__*`、`photo__*`、`anim__*`）均满足 `id === data-name` 且带 `data-export="PNG"`；`page-bg__001`、`chartref__*` 与 `<text>` 绝不带 `data-export`，可直接喂给 `figma-lanhu-export-marker/scripts/build_manifest.py` 零报错生成切图清单。导入 Figma 时所有 PNG 须为 RGBA（若含动态 `.webp`，使用静态首帧 `design-figma.svg` 导入 Figma，动态 `design.svg` 留给 FVS）。
 - **ECharts 5.x**：推荐 `animation: false`，写全 `xAxis.data`、`series[].{name,type,data}`、堆叠 `stack`、双轴 `yAxisIndex` 与显式配色；CDN 外链会被 `localize.cjs` 自动替换成随包本地脚本。
 - **字体与文字**：优先 `"Microsoft YaHei", "PingFang SC", Arial, sans-serif`；标题与数值用真 DOM 节点，运行态禁留 `${...}`。
 - **真 `<table>`**：使用 `<thead>`/`<tbody>`；**单元格禁止半透明背景**（FVS 会画成实色），斑马纹交由底图或实色承担，滚动直接写 CSS `max-height` + `overflow`。
