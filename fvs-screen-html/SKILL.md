@@ -101,14 +101,16 @@ description: 大屏 HTML 设计约束 → 蓝湖就绪分层 SVG → 帆软 FVS 
   1. **页头竖分割线**：禁止挂在 Logo 容器的 `border-r` 上（会切出包住 Logo 的大空框），改用独立 `<span class="block w-[1px] h-[28px] ..."></span>`。
   2. **小装饰与状态件**：面板标题左侧圆点、状态圆点、信号条、右侧斜条统一标 `data-fvs-icon`，确保模块底框 `mod_*.png` 零杂点。
   3. **胶囊/按钮拆分**：返回/导出/查询按钮优先采用「空胶囊框 + 独立图标 `<svg data-fvs-icon>` + 真实 `<text>`」（导出/查询/重置推荐保留 `data-action="export-table"|"query"|"reset"`，由引擎切出空底框 `icon__export_*.png` 并挂原生事件）。
-  4. **Tab / 分段开关双轨**：外层槽容器（如 `.hud-scope-group`、`[role="tablist"]`）只切空槽底框，严禁把按钮文字或激活蓝框烘进容器底图；`design.svg` 内每个 Tab 项以 `data-role="tab-preview"` 输出原子底框 + 独立可编辑 `<text>`（浏览器/Figma 打开完整显示文字与激活态），`svg2fvs` 自动跳过该层交由原生 `d-slideshow` 接管交互，零叠影。
-  5. **子卡与图表**：KPI 子卡标 `data-fvs-card`（拆出 `card__mXX_YY.png`），非 ECharts 图表（如 Chart.js）外容器标 `data-fvs-chart="image"`（拆出 `image__chart_*.png`）。
-- **蓝湖 / Figma 契约开箱即用**：`design.svg` 所有静态切图组（`image__*`、`card__*`、`icon__*`、`photo__*`、`anim__*`）均满足 `id === data-name` 且带 `data-export="PNG"`；`page-bg__001`、`chartref__*` 与 `<text>` 绝不带 `data-export`，可直接喂给 `figma-lanhu-export-marker/scripts/build_manifest.py` 零报错生成切图清单。导入 Figma 时所有 PNG 须为 RGBA（若含动态 `.webp`，使用静态首帧 `design-figma.svg` 导入 Figma，动态 `design.svg` 留给 FVS）。
+  4. **Tab / 分段开关双轨与去重**：外层槽容器（如 `.hud-scope-group`、`[role="tablist"]`、`[role="group"][aria-label]`）只切空槽底框，严禁把按钮文字或激活蓝框烘进容器底图；无论点击是否触发像素变化，引擎均以扁平兄弟 `data-role="tab-preview"` 输出原子选中态胶囊（`card__tab_*`，`itemActiveShots` 缺失时自动回退透明补采）+ 独立可编辑 `<text>`（浏览器/Figma 打开完整显示文字与激活态），`svg2fvs` 自动跳过该层交由原生 `d-slideshow` 接管交互，零叠影。同时避免声明式 `[data-fvs-tab]` 与启发式探测重复落库导致重影。
+  5. **自身小框文字防烘死**：KPI 底部 `border-t` 副标题与 `.badge-*` 预警/红线胶囊等“自身即框且含文本”的元素，必须将底框与 `<text>` 分离（引擎 `h2f-isolate-box` 已同时透明化 `.h2f-box-only[data-h2f-text]` 与后代文字），交付前确认 `card__b*` 零烘死文字与零烘死选中蓝钮。
+  6. **Chart.js 环形图/饼图图例避坑**：自定义 `plugins.legend.labels.generateLabels(chart)` 时，严禁一刀切调用 `Chart.defaults.plugins.legend.labels.generateLabels(chart)`（单 dataset 无 `label` 会烘成 `■ undefined`）；对 `doughnut` / `pie` 须改用 `Chart.overrides[type].plugins.legend.labels.generateLabels(chart)`。
+  7. **子卡与图表**：KPI 子卡标 `data-fvs-card`（拆出 `card__mXX_YY.png`），非 ECharts 图表（如 Chart.js）外容器标 `data-fvs-chart="image"`（拆出 `image__chart_*.png`）。
+- **蓝湖 / Figma 契约与多视图批量上传**：`design.svg` 所有静态切图组（`image__*`、`card__*`、`icon__*`、`photo__*`、`anim__*`）均满足 `id === data-name` 且带 `data-export="PNG"`；`page-bg__001`、`chartref__*` 与 `<text>` 绝不带 `data-export`，可直接喂给 `figma-lanhu-export-marker/scripts/build_manifest.py` 零报错生成切图清单。导入 Figma 时所有 PNG 须为 RGBA（若含动态 `.webp`，使用静态首帧 `design-figma.svg` 导入 Figma，动态 `design.svg` 留给 FVS）。SPA 目录页若有多个业务口径（如 `总体`/`ECC`/`RT`）或重点子 Tab，建议分别导出扁平命名的独立视图 SVG 放入 `figma_upload/` 并附清单。
 - **ECharts 5.x**：推荐 `animation: false`，写全 `xAxis.data`、`series[].{name,type,data}`、堆叠 `stack`、双轴 `yAxisIndex` 与显式配色；CDN 外链会被 `localize.cjs` 自动替换成随包本地脚本。
 - **字体与文字**：优先 `"Microsoft YaHei", "PingFang SC", Arial, sans-serif`；标题与数值用真 DOM 节点，运行态禁留 `${...}`。
 - **真 `<table>`**：使用 `<thead>`/`<tbody>`；**单元格禁止半透明背景**（FVS 会画成实色），斑马纹交由底图或实色承担，滚动直接写 CSS `max-height` + `overflow`。
 
-## 五、转换命令与门禁速查（7 Error + 4 Warning）
+## 五、转换命令与门禁速查（7 Error + 8 Warning · 含导出自检 `selfCheck`）
 
 ```powershell
 # 1) 门禁预检：输出 JSON 修复清单，修至 0 Error
@@ -138,6 +140,10 @@ node "E:\统一AI工具\HTML转FVS软件\HTML转FVS应用\tools\html-to-fvs.cjs"
 | **Warn** | `W2_UNVERIFIED_CHART` | ECharts 类型不在 8 类白名单，退回切图 | 改白名单或显式标 `data-fvs-chart="image"` |
 | **Warn** | `W3_BROKEN_INTERACTION` | 导出模块无表、跳转未知页或显隐目标缺失 | 核对绑定关系与目标 ID |
 | **Warn** | `W4_UNTAGGED_ANIMATION` | 检测到未标 `data-fvs-anim` 的 `infinite` 动效 | 补标 `data-fvs-anim` 录帧，或去掉常驻动效 |
+| **Warn** | `W4_CHART_UNDEFINED_LEGEND` | Chart.js `doughnut`/`pie` 图例含 `undefined`/`NaN` 或 `generateLabels` 未区分类型 | 改用 `Chart.overrides[type].plugins.legend.labels.generateLabels` |
+| **Warn** | `W5_OVERLAPPING_TEXT` | 导出 SVG 存在 4px 内同名重叠 `<text>`（`selfCheck.overlappingTexts`） | 排查重复 TabBar 或重复采集路径 |
+| **Warn** | `W6_DUPLICATE_TABBAR` | `interactions.tabs` 存在 IoU ≥ 0.6 的重复 `tabBar`（`selfCheck.duplicateTabBars`） | 合并去重声明式与启发式 TabBar |
+| **Warn** | `W7_BAD_TEXT_TOKEN` | 导出 SVG `<text>` 含 `undefined`/`NaN`（`selfCheck.badTexts`） | 检查模板插值与图表标签数据源 |
 
 ## 六、参考脚手架与 Skill 按需搭配
 
@@ -157,3 +163,4 @@ node "E:\统一AI工具\HTML转FVS软件\HTML转FVS应用\tools\html-to-fvs.cjs"
 
 1. **绝不为单个 HTML 改引擎**：先按本规范修 HTML 副本；确属通用引擎缺陷再走引擎修复与 Golden 回归。
 2. **严守历史底线**：不整屏烘一张大图；严禁静态 PNG 转 JPEG；动态 `.gif`/`.webp` 原字节直通并标 `animated: true`；透明热区与按钮用 `d-image` 不用 `d-workbook-x`；弹窗 `actionType` 必须为 `"_dialog"`；多页不同高度一页一个 `.fvs` + `WIDTH_FILL`。
+3. **格式合规 ≠ 视觉正确**：批量交付 Figma/FVS 前必须通过 `selfCheck`（`overlappingTexts` / `duplicateTabBars` / `badTexts` 全空）并抽检/拼图核验切片（`card__b*` 无文字或激活蓝钮烘死、图表无 `undefined` 图例）。
