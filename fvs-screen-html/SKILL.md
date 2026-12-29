@@ -14,7 +14,7 @@ description: 大屏 HTML 设计约束 → 蓝湖就绪分层 SVG → 帆软 FVS 
 
 **一次产出双交付（本地引擎）**：单次 Playwright 会话产出：
 
-1. **蓝湖 / Figma 就绪 SVG 设计源包**：`design.svg`（已内置 `data-export="PNG"`，`id === data-name`；`page-bg__001`、`chartref__*` 与 `<text>` 均不标 `data-export`；Tab 栏按钮以 `data-role="tab-preview"` 双轨保留空底框 + 可编辑 `<text>`，浏览器/Figma 打开完整可见，转 FVS 自动跳过零叠影）+ `assets/`（全 RGBA PNG）+ `tables.json` + `interactions.json` +（如有动图）`animated-assets.json`（及可供 Figma 零警告导入的静态首帧 `design-figma.svg`）
+1. **蓝湖 / Figma 就绪 SVG 设计源包**：`design.svg`（已内置 `data-export="PNG"`，`id === data-name`；`page-bg__001`、`chartref__*` 与 `<text>` 均不标 `data-export`；内置三类扁平双轨预览层：`tab-preview`、`table-preview`、`control-preview`，浏览器/Figma 打开完整还原 Tab 栏、表格样式与筛选控件，转 FVS 自动跳过零叠影）+ `assets/`（全 RGBA PNG）+ `tables.json` + `interactions.json` +（如有动图）`animated-assets.json`（及可供 Figma 零警告导入的静态首帧 `design-figma.svg`）
 2. **帆软大屏工程**：`*.fvs`（多页不同高度一页一个 `.fvs`，`ADAPTIVE=WIDTH_FILL`，默认方案 A PNG8 调色板瘦身 85%+，0 JPEG）
 
 ## 一、FVS 友好设计 6 条克制原则（防过量设计）
@@ -105,6 +105,7 @@ description: 大屏 HTML 设计约束 → 蓝湖就绪分层 SVG → 帆软 FVS 
   5. **自身小框文字防烘死**：KPI 底部 `border-t` 副标题与 `.badge-*` 预警/红线胶囊等“自身即框且含文本”的元素，必须将底框与 `<text>` 分离（引擎 `h2f-isolate-box` 已同时透明化 `.h2f-box-only[data-h2f-text]` 与后代文字），交付前确认 `card__b*` 零烘死文字与零烘死选中蓝钮。
   6. **Chart.js 环形图/饼图图例避坑**：自定义 `plugins.legend.labels.generateLabels(chart)` 时，严禁一刀切调用 `Chart.defaults.plugins.legend.labels.generateLabels(chart)`（单 dataset 无 `label` 会烘成 `■ undefined`）；对 `doughnut` / `pie` 须改用 `Chart.overrides[type].plugins.legend.labels.generateLabels(chart)`。
   7. **子卡与图表**：KPI 子卡标 `data-fvs-card`（拆出 `card__mXX_YY.png`），非 ECharts 图表（如 Chart.js）外容器标 `data-fvs-chart="image"`（拆出 `image__chart_*.png`）。
+  8. **表格与筛选控件纯矢量双轨预览（`table-preview` / `control-preview`）**：底图切图刻意隐藏 `table` 与表单控件（防止烘死与 FVS 原生组件叠影）；为保证 Figma 还原度，引擎额外在 `<text>` 下方扁平输出 `data-role="table-preview"`（`<rect>` alpha 合成单元格/表头/板块高亮/告警底色 + 共线去重 `<line>` 边框，按滚动容器裁切）以及 `data-role="control-preview"`（`<select>`/`<input>`/`<textarea>` 圆角框 + 下拉箭头/日历图标 + 当前值 `<text>`）。**均无外层 `<g>`、不带 `data-export`**，转 FVS 时自动跳过零叠影。
 - **蓝湖 / Figma 契约与多视图批量上传**：`design.svg` 所有静态切图组（`image__*`、`card__*`、`icon__*`、`photo__*`、`anim__*`）均满足 `id === data-name` 且带 `data-export="PNG"`；`page-bg__001`、`chartref__*` 与 `<text>` 绝不带 `data-export`，可直接喂给 `figma-lanhu-export-marker/scripts/build_manifest.py` 零报错生成切图清单。导入 Figma 时所有 PNG 须为 RGBA（若含动态 `.webp`，使用静态首帧 `design-figma.svg` 导入 Figma，动态 `design.svg` 留给 FVS）。SPA 目录页若有多个业务口径（如 `总体`/`ECC`/`RT`）或重点子 Tab，建议分别导出扁平命名的独立视图 SVG 放入 `figma_upload/` 并附清单。
 - **ECharts 5.x**：推荐 `animation: false`，写全 `xAxis.data`、`series[].{name,type,data}`、堆叠 `stack`、双轴 `yAxisIndex` 与显式配色；CDN 外链会被 `localize.cjs` 自动替换成随包本地脚本。
 - **字体与文字**：优先 `"Microsoft YaHei", "PingFang SC", Arial, sans-serif`；标题与数值用真 DOM 节点，运行态禁留 `${...}`。
