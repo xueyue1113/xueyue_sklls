@@ -16,6 +16,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install Python test dependencies
+        run: python -m pip install --disable-pip-version-check --no-cache-dir pillow
+
       - name: Validate skill folders
         run: python .github/scripts/validate_skills.py .
 
